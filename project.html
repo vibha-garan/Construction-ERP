@@ -394,6 +394,23 @@
       transform:translateY(80px); opacity:0; transition:.25s; z-index:200;
     }
     .toast.show { transform:translateY(0); opacity:1; }
+    [hidden] { display:none !important; }
+    .app[hidden], #authScreen[hidden] { display:none !important; }
+    #authScreen { min-height:100vh; display:grid; place-items:center; padding:24px; }
+    .auth-card { width:min(460px,100%); background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px; box-shadow:var(--shadow); }
+    .auth-brand { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+    .auth-brand-mark { width:42px;height:42px;border:2px solid var(--orange);border-radius:10px;display:grid;place-items:center;color:var(--orange);font-weight:800; }
+    .auth-brand h1 { font-size:18px;margin:0; }
+    .auth-brand p { color:var(--muted);font-size:12px;margin:3px 0 0; }
+    .auth-switch { display:flex;gap:8px;margin:18px 0; }
+    .auth-switch button { flex:1;height:38px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-weight:700; }
+    .auth-switch button.active { background:var(--nav);border-color:var(--nav);color:white; }
+    .auth-fields { display:grid;gap:13px; }
+    .auth-fields label { display:grid;gap:6px;font-size:12px;font-weight:700; }
+    .auth-fields input { height:42px;border:1px solid var(--line);border-radius:8px;padding:0 11px; }
+    .auth-error { min-height:18px;color:var(--red);font-size:12px;margin:10px 0; }
+    .auth-help { color:var(--muted);font-size:11px;line-height:1.55;margin:14px 0 0; }
+    .top-actions .account-name { font-size:11px;color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 
     @media (max-width:1100px) {
       .metrics { grid-template-columns:repeat(2,1fr); }
@@ -422,7 +439,31 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <section id="authScreen" aria-labelledby="authTitle">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-brand-mark" aria-hidden="true">RRR</div>
+        <div><h1 id="authTitle">RRR Construction ERP</h1><p>Sign in to your company workspace</p></div>
+      </div>
+      <div class="auth-switch" role="tablist" aria-label="Account options">
+        <button type="button" class="active" id="showLogin" role="tab" aria-selected="true">Sign in</button>
+        <button type="button" id="showRegister" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <form id="authForm">
+        <div class="auth-fields">
+          <label data-register-only hidden>Your name<input name="name" autocomplete="name" maxlength="120"></label>
+          <label data-register-only hidden>Company name<input name="companyName" autocomplete="organization" maxlength="120"></label>
+          <label>Email<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" minlength="12" required></label>
+          <label data-register-only hidden>Invitation code (optional)<input name="inviteCode" autocomplete="off"></label>
+        </div>
+        <p id="authError" class="auth-error" role="alert"></p>
+        <button class="btn btn-primary" id="authSubmit" type="submit" style="width:100%;height:42px">Sign in</button>
+      </form>
+      <p class="auth-help">Use an invitation code to join an existing company. If you create a new company, you can generate an invitation code for teammates after signing in.</p>
+    </div>
+  </section>
+  <div class="app" id="erpApp" hidden>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true"><span>RRR</span></div>
@@ -463,8 +504,8 @@
         <button class="nav-item" data-page="labor"><span class="nav-item-operation-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8l1 2h3v15H4V6h3l1-2Z"/><path d="m8 13 2 2 5-5M8 18h8"/></svg></span>Attendance</button>
       </nav>
       <div class="sidebar-footer">
-        <div class="avatar">AK</div>
-        <div><strong>Demo Administrator</strong><small>Sample workspace</small></div>
+        <div class="avatar" id="sidebarAvatar">RR</div>
+        <div><strong id="sidebarUserName">Account</strong><small id="sidebarCompanyName">Company</small></div>
       </div>
     </aside>
 
@@ -472,10 +513,13 @@
       <header class="topbar">
         <div style="display:flex;align-items:center;gap:10px">
           <button class="icon-btn" id="menuBtn" style="display:none">☰</button>
-          <div class="page-title-wrap"><h1 id="pageTitle">Dashboard</h1><span class="demo-badge">DEMO</span></div>
+          <div class="page-title-wrap"><h1 id="pageTitle">Dashboard</h1><span class="demo-badge">CONNECTED</span></div>
         </div>
         <div class="top-actions">
           <input class="search" id="globalSearch" placeholder="Search projects, materials..." aria-label="Search projects and materials">
+          <span class="account-name" id="accountName"></span>
+          <button class="btn btn-outline" id="inviteBtn" type="button" hidden>Invite team</button>
+          <button class="btn btn-outline" id="logoutBtn" type="button">Sign out</button>
           <button class="icon-btn" id="notificationsBtn" title="Notifications" aria-label="Notifications">♢</button>
           <button class="btn btn-primary" id="addBtn">＋ New Project</button>
         </div>
@@ -483,14 +527,14 @@
 
       <div class="content">
         <div class="demo-notice">
-          <span><strong>Customer demo workspace.</strong> Sample data only; records are saved in this browser and are not shared with other users.</span>
+          <span><strong>Company workspace.</strong> Projects, inventory, wastage, stock, BOM, MRP, tasks, procurement, equipment, accounts, vendors, assets, maintenance, and attendance are saved to your account.</span>
           <button class="btn btn-outline" style="height:32px" data-go="constructionTypes">Explore construction workflows</button>
         </div>
         <section class="page active" id="dashboard">
           <div class="dashboard-welcome">
             <div>
               <div class="welcome-eyebrow">RRR CONSTRUCTION ERP</div>
-              <h2>Welcome back, Demo Administrator</h2>
+              <h2 id="welcomeHeading">Welcome back</h2>
               <p>Here’s a look at your construction portfolio and project activity.</p>
             </div>
             <div class="welcome-aside">Project portfolio overview</div>
@@ -508,22 +552,17 @@
               <div class="card">
                 <div class="card-head"><h3>Project Portfolio</h3><button class="btn btn-outline" style="height:32px" data-go="projects">View all</button></div>
                 <div class="card-body" style="padding:0 17px">
-                  <div class="project-row"><div class="project-name"><div class="project-logo">RB</div><div><strong>Riverbend Business Park</strong><small>Ahmedabad • 2026</small></div></div><div class="progress-wrap"><small><span>Progress</span><b>72%</b></small><div class="progress"><span style="width:72%"></span></div></div><div><span class="status status-progress">On Track</span></div><button class="menu-btn">•••</button></div>
-                  <div class="project-row"><div class="project-name"><div class="project-logo">SH</div><div><strong>Shivam Heights</strong><small>Surat • Starts 20 Dec</small></div></div><div class="progress-wrap"><small><span>Progress</span><b>0%</b></small><div class="progress"><span style="width:0%;background:var(--yellow)"></span></div></div><div><span class="status status-planning">Not Started</span></div><button class="menu-btn">•••</button></div>
-                  <div class="project-row"><div class="project-name"><div class="project-logo">MV</div><div><strong>Meera Valley Villas</strong><small>Vadodara • Villas</small></div></div><div class="progress-wrap"><small><span>Progress</span><b>31%</b></small><div class="progress"><span style="width:31%;background:var(--red)"></span></div></div><div><span class="status status-delayed">Delayed</span></div><button class="menu-btn">•••</button></div>
+                  <div id="dashboardProjectList"><p class="muted">Your projects will appear here.</p></div>
                 </div>
               </div>
 
               <div class="card">
-                <div class="card-head"><h3>Cost Overview</h3><div class="tabs-mini"><button class="active">6 Months</button><button>12 Months</button></div></div>
+                <div class="card-head"><h3>Company Operations</h3></div>
                 <div class="card-body">
-                  <div class="chart" id="costChart">
-                    <div class="bar-group"><div class="bar actual" style="height:58%"></div><div class="bar budget" style="height:68%"></div><span class="bar-label">Jul</span></div>
-                    <div class="bar-group"><div class="bar actual" style="height:72%"></div><div class="bar budget" style="height:76%"></div><span class="bar-label">Aug</span></div>
-                    <div class="bar-group"><div class="bar actual" style="height:65%"></div><div class="bar budget" style="height:70%"></div><span class="bar-label">Sep</span></div>
-                    <div class="bar-group"><div class="bar actual" style="height:82%"></div><div class="bar budget" style="height:79%"></div><span class="bar-label">Oct</span></div>
-                    <div class="bar-group"><div class="bar actual" style="height:76%"></div><div class="bar budget" style="height:85%"></div><span class="bar-label">Nov</span></div>
-                    <div class="bar-group"><div class="bar actual" style="height:88%"></div><div class="bar budget" style="height:91%"></div><span class="bar-label">Dec</span></div>
+                  <div class="metrics" style="grid-template-columns:repeat(3,1fr)">
+                    <div class="metric"><div class="metric-label">Open Tasks</div><div class="metric-value" id="dashboardOpenTasks">0</div></div>
+                    <div class="metric"><div class="metric-label">Purchase Orders</div><div class="metric-value" id="dashboardPurchaseOrders">0</div></div>
+                    <div class="metric"><div class="metric-label">Equipment</div><div class="metric-value" id="dashboardEquipmentCount">0</div></div>
                   </div>
                 </div>
               </div>
@@ -532,20 +571,15 @@
             <div>
               <div class="card">
                 <div class="card-head"><h3>Recent Activity</h3><button class="menu-btn">View all</button></div>
-                <div class="card-body">
-                  <div class="activity-item"><div class="activity-dot"></div><div><p><strong>Rajesh Patel</strong> submitted a material request</p><small>20 minutes ago • Riverbend</small></div></div>
-                  <div class="activity-item"><div class="activity-dot" style="background:var(--green)"></div><div><p><strong>PO #BC-1842</strong> was approved</p><small>1 hour ago • ₹12.4 Lakh</small></div></div>
-                  <div class="activity-item"><div class="activity-dot" style="background:var(--blue)"></div><div><p><strong>Daily log</strong> completed at Shivam Heights</p><small>3 hours ago • 42 workers</small></div></div>
-                  <div class="activity-item"><div class="activity-dot" style="background:var(--red)"></div><div><p><strong>Invoice #INV-927</strong> is overdue</p><small>Yesterday • ₹3.8 Lakh</small></div></div>
-                </div>
+                <div class="card-body" id="dashboardRecentActivity"><p class="muted">Activity will appear when you save records.</p></div>
               </div>
               <div class="card">
                 <div class="card-head"><h3>Project Health</h3></div>
                 <div class="card-body">
                   <div style="display:flex;justify-content:space-around;text-align:center">
-                    <div><div style="width:74px;height:74px;border:8px solid #e8efe7;border-top-color:var(--green);border-radius:50%;display:grid;place-items:center;font-weight:800">8</div><small class="muted">On track</small></div>
-                    <div><div style="width:74px;height:74px;border:8px solid #f3e9dc;border-top-color:var(--yellow);border-radius:50%;display:grid;place-items:center;font-weight:800">3</div><small class="muted">At risk</small></div>
-                    <div><div style="width:74px;height:74px;border:8px solid #f5e7e2;border-top-color:var(--red);border-radius:50%;display:grid;place-items:center;font-weight:800">1</div><small class="muted">Delayed</small></div>
+                    <div><div id="healthInProgress" style="width:74px;height:74px;border:8px solid #e8efe7;border-top-color:var(--green);border-radius:50%;display:grid;place-items:center;font-weight:800">0</div><small class="muted">In progress</small></div>
+                    <div><div id="healthOnHold" style="width:74px;height:74px;border:8px solid #f3e9dc;border-top-color:var(--yellow);border-radius:50%;display:grid;place-items:center;font-weight:800">0</div><small class="muted">On hold</small></div>
+                    <div><div id="healthCompleted" style="width:74px;height:74px;border:8px solid #f5e7e2;border-top-color:var(--red);border-radius:50%;display:grid;place-items:center;font-weight:800">0</div><small class="muted">Completed</small></div>
                   </div>
                 </div>
               </div>
@@ -555,11 +589,7 @@
 
         <section class="page" id="projects">
           <div class="toolbar"><input class="search" placeholder="Search projects"><select class="filter" id="projectStatusFilter"><option>All statuses</option><option>In Progress</option><option>Not Started</option><option>On Hold</option><option>Completed</option></select><select class="filter"><option>All locations</option></select></div>
-          <div class="card"><div class="card-head"><h3>All Projects</h3><span class="muted" id="projectCount">4 projects</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Project</th><th>Client</th><th>Location</th><th>Type</th><th>Budget</th><th>Progress</th><th>Status</th><th>Actions</th></tr></thead><tbody id="projectTable">
-            <tr data-project-id="seed-riverbend" data-project-status="In Progress" data-start-date="2026-07-01"><td><strong>Riverbend Business Park</strong></td><td>Riverbend Ltd.</td><td>Ahmedabad</td><td>Commercial & Retail</td><td>₹14.8 Cr</td><td>72%</td><td><span class="badge badge-green">In Progress</span></td><td><button class="btn btn-outline project-status-btn" type="button" aria-label="Update Riverbend Business Park">Update</button></td></tr>
-            <tr data-project-id="seed-shivam" data-project-status="Not Started" data-start-date="2026-12-20"><td><strong>Shivam Heights</strong></td><td>Shivam Developers</td><td>Surat</td><td>Residential</td><td>₹8.4 Cr</td><td>0%</td><td><span class="badge badge-blue">Not Started</span></td><td><button class="btn btn-outline project-status-btn" type="button" aria-label="Update Shivam Heights">Update</button></td></tr>
-            <tr data-project-id="seed-meera" data-project-status="In Progress" data-start-date="2026-05-01"><td><strong>Meera Valley Villas</strong></td><td>Meera Group</td><td>Vadodara</td><td>Residential</td><td>₹6.2 Cr</td><td>31%</td><td><span class="badge badge-green">In Progress</span></td><td><button class="btn btn-outline project-status-btn" type="button" aria-label="Update Meera Valley Villas">Update</button></td></tr>
-            <tr data-project-id="seed-orchid" data-project-status="Not Started" data-start-date="2027-03-10"><td><strong>Orchid Corporate Center</strong></td><td>Orchid Realty</td><td>Gandhinagar</td><td>Commercial & Retail</td><td>₹11.6 Cr</td><td>0%</td><td><span class="badge badge-blue">Not Started</span></td><td><button class="btn btn-outline project-status-btn" type="button" aria-label="Update Orchid Corporate Center">Update</button></td></tr>
+          <div class="card"><div class="card-head"><h3>All Projects</h3><span class="muted" id="projectCount">0 projects</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Project</th><th>Client</th><th>Location</th><th>Type</th><th>Budget</th><th>Progress</th><th>Status</th><th>Actions</th></tr></thead><tbody id="projectTable">
           </tbody></table></div></div>
         </section>
 
@@ -570,24 +600,18 @@
 
         <section class="page" id="tasks">
           <div class="toolbar"><button class="btn btn-primary" id="addTaskBtn">＋ Add Task</button><select class="filter"><option>All projects</option></select><select class="filter"><option>This week</option></select></div>
-          <div class="card"><div class="card-head"><h3>Tasks & Daily Logs</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Task</th><th>Project</th><th>Assigned To</th><th>Due Date</th><th>Priority</th><th>Status</th></tr></thead><tbody>
-            <tr><td><strong>Structural inspection – Block C</strong></td><td>Riverbend</td><td>N. Sharma</td><td>10 Dec 2026</td><td><span class="badge badge-red">High</span></td><td><span class="badge badge-yellow">In Progress</span></td></tr>
-            <tr><td>Concrete pour – Slab Level 4</td><td>Shivam Heights</td><td>V. Desai</td><td>11 Dec 2026</td><td><span class="badge badge-yellow">Medium</span></td><td><span class="badge badge-blue">Scheduled</span></td></tr>
-            <tr><td>Update weekly safety report</td><td>All Projects</td><td>Safety Team</td><td>12 Dec 2026</td><td><span class="badge badge-blue">Normal</span></td><td><span class="badge badge-green">Completed</span></td></tr>
+          <div class="card"><div class="card-head"><h3>Tasks & Daily Logs</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Task</th><th>Project</th><th>Assigned To</th><th>Due Date</th><th>Priority</th><th>Status</th></tr></thead><tbody id="taskRecords">
           </tbody></table></div></div>
         </section>
 
         <section class="page" id="materials">
           <div class="toolbar"><button class="btn btn-primary" id="addMaterialBtn">＋ Add Material</button><input class="search" placeholder="Search inventory"><select class="filter"><option>All categories</option><option>Cement</option><option>Steel</option></select></div>
           <div class="metrics" style="grid-template-columns:repeat(3,1fr)">
-            <div class="metric"><div class="metric-label">Inventory Value</div><div class="metric-value">₹1.86 Cr</div><div class="metric-change">Across 5 stores</div></div>
+            <div class="metric"><div class="metric-label">Inventory Value</div><div class="metric-value">—</div><div class="metric-change">Value tracking is not configured</div></div>
             <div class="metric"><div class="metric-label">Low Stock Items</div><div class="metric-value" id="lowStockCount">0</div><div class="metric-change">Based on current inventory</div></div>
             <div class="metric"><div class="metric-label">Inventory Items</div><div class="metric-value" id="inventoryItemCount">0</div><div class="metric-change">Tracked materials</div></div>
           </div>
           <div class="card"><div class="card-head"><h3>Inventory</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Material</th><th>Category</th><th>Quantity</th><th>Unit</th><th>Available</th><th>Status</th></tr></thead><tbody id="materialInventory">
-            <tr><td><strong>OPC Cement – 43 Grade</strong></td><td>Cement</td><td>4,800</td><td>Bags</td><td>1,240</td><td><span class="badge badge-green">Available</span></td></tr>
-            <tr><td><strong>TMT Steel Bar – 12 mm</strong></td><td>Steel</td><td>82</td><td>Tonnes</td><td>18</td><td><span class="badge badge-yellow">Low Stock</span></td></tr>
-            <tr><td><strong>River Sand</strong></td><td>Aggregate</td><td>1,200</td><td>Cubic m</td><td>86</td><td><span class="badge badge-red">Critical</span></td></tr>
           </tbody></table></div></div>
         </section>
 
@@ -599,9 +623,6 @@
             <div class="metric"><div class="metric-label">Needs Review</div><div class="metric-value" id="wastageReviewCount">0</div><div class="metric-change">Not yet approved</div></div>
           </div>
           <div class="card"><div class="card-head"><h3>Wastage Records</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Record</th><th>Material</th><th>Project</th><th>Quantity</th><th>Cost</th><th>Reason</th><th>Status</th></tr></thead><tbody id="wastageRecords">
-            <tr><td><strong>MW-1042</strong></td><td>TMT Steel Bar</td><td>Riverbend</td><td>420 kg</td><td>₹38,200</td><td>Cutting loss</td><td><span class="badge badge-yellow">Reviewed</span></td></tr>
-            <tr><td><strong>MW-1041</strong></td><td>OPC Cement</td><td>Shivam Heights</td><td>75 bags</td><td>₹28,500</td><td>Handling damage</td><td><span class="badge badge-green">Approved</span></td></tr>
-            <tr><td><strong>MW-1038</strong></td><td>River Sand</td><td>Meera Valley</td><td>8.2 tonnes</td><td>₹41,000</td><td>Moisture loss</td><td><span class="badge badge-red">Investigating</span></td></tr>
           </tbody></table></div></div>
         </section>
 
@@ -613,18 +634,12 @@
             <div class="metric"><div class="metric-label">Transfers</div><div class="metric-value" id="stockTransferCount">0</div><div class="metric-change">Transfer records</div></div>
           </div>
           <div class="card"><div class="card-head"><h3>Stock Transactions</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Transaction</th><th>Type</th><th>Material</th><th>Quantity</th><th>Store / Site</th><th>Date</th><th>Status</th></tr></thead><tbody id="stockRecords">
-            <tr><td><strong>SI-2841</strong></td><td>Stock In</td><td>OPC Cement</td><td>600 bags</td><td>Central Store</td><td>10 Dec 2026</td><td><span class="badge badge-green">Received</span></td></tr>
-            <tr><td><strong>SO-1948</strong></td><td>Stock Out</td><td>TMT Steel Bar</td><td>2.8 tonnes</td><td>Riverbend Site</td><td>10 Dec 2026</td><td><span class="badge badge-blue">Issued</span></td></tr>
-            <tr><td><strong>ST-312</strong></td><td>Transfer</td><td>River Sand</td><td>40 tonnes</td><td>Depot → Shivam</td><td>09 Dec 2026</td><td><span class="badge badge-yellow">In Transit</span></td></tr>
           </tbody></table></div></div>
         </section>
 
         <section class="page" id="bom">
           <div class="toolbar"><button class="btn btn-primary add-entry" data-title="Create BOM">＋ Create BOM</button><input class="search" placeholder="Search BOM"><select class="filter"><option>All project types</option><option>Residential</option><option>Commercial</option></select></div>
           <div class="card"><div class="card-head"><h3>Bill of Materials</h3><span class="muted" id="bomCount">0 BOMs</span></div><div class="table-wrap"><table class="table"><thead><tr><th>BOM Number</th><th>Product / Work Item</th><th>Project</th><th>Components</th><th>Estimated Cost</th><th>Revision</th><th>Status</th></tr></thead><tbody id="bomRecords">
-            <tr><td><strong>BOM-RB-014</strong></td><td>RCC Slab – Level 4</td><td>Riverbend</td><td>9 items</td><td>₹18.6 Lakh</td><td>Rev 3</td><td><span class="badge badge-green">Approved</span></td></tr>
-            <tr><td><strong>BOM-SH-008</strong></td><td>Residential Tower A</td><td>Shivam Heights</td><td>24 items</td><td>₹64.2 Lakh</td><td>Rev 1</td><td><span class="badge badge-yellow">In Review</span></td></tr>
-            <tr><td><strong>BOM-MV-005</strong></td><td>Villa Structural Frame</td><td>Meera Valley</td><td>16 items</td><td>₹32.8 Lakh</td><td>Rev 2</td><td><span class="badge badge-green">Approved</span></td></tr>
           </tbody></table></div></div>
         </section>
 
@@ -637,32 +652,23 @@
             <div class="metric"><div class="metric-label">Materials Available</div><div class="metric-value" id="mrpAvailableCount">0</div></div>
           </div>
           <div class="card"><div class="card-head"><h3>MRP Requirements</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Material</th><th>Required Date</th><th>Required Qty</th><th>Available Qty</th><th>Shortage</th><th>Recommended Action</th><th>Status</th></tr></thead><tbody id="mrpRecords">
-            <tr><td><strong>TMT Steel Bar – 12 mm</strong></td><td>12 Dec 2026</td><td>5.2 tonnes</td><td>1.8 tonnes</td><td>3.4 tonnes</td><td>Purchase Order</td><td><span class="badge badge-red">Critical</span></td></tr>
-            <tr><td><strong>OPC Cement – 43 Grade</strong></td><td>13 Dec 2026</td><td>1,200 bags</td><td>1,240 bags</td><td>—</td><td>Reserve stock</td><td><span class="badge badge-green">Available</span></td></tr>
-            <tr><td><strong>River Sand</strong></td><td>14 Dec 2026</td><td>180 tonnes</td><td>86 tonnes</td><td>94 tonnes</td><td>Purchase Requisition</td><td><span class="badge badge-yellow">Action Needed</span></td></tr>
           </tbody></table></div></div>
         </section>
 
         <section class="page" id="procurement">
           <div class="toolbar"><button class="btn btn-primary" id="addPOBtn">＋ Create Purchase Order</button><select class="filter"><option>All purchase orders</option></select></div>
-          <div class="card"><div class="card-head"><h3>Purchase Orders</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>PO Number</th><th>Vendor</th><th>Project</th><th>Amount</th><th>Order Date</th><th>Status</th></tr></thead><tbody>
-            <tr><td><strong>PO-1842</strong></td><td>Metro Cement Co.</td><td>Riverbend</td><td>₹12.4 Lakh</td><td>08 Dec 2026</td><td><span class="badge badge-green">Approved</span></td></tr>
-            <tr><td><strong>PO-1841</strong></td><td>Arvind Steel Works</td><td>Shivam Heights</td><td>₹28.7 Lakh</td><td>07 Dec 2026</td><td><span class="badge badge-yellow">Pending</span></td></tr>
-            <tr><td><strong>PO-1838</strong></td><td>Shree Earth Movers</td><td>Meera Valley</td><td>₹6.1 Lakh</td><td>04 Dec 2026</td><td><span class="badge badge-blue">Received</span></td></tr>
+          <div class="card"><div class="card-head"><h3>Purchase Orders</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>PO Number</th><th>Vendor</th><th>Project</th><th>Amount</th><th>Order Date</th><th>Status</th></tr></thead><tbody id="procurementRecords">
           </tbody></table></div></div>
         </section>
 
         <section class="page" id="equipment">
-          <div class="toolbar"><button class="btn btn-primary">＋ Register Equipment</button><input class="search" placeholder="Search equipment"></div>
+          <div class="toolbar"><button class="btn btn-primary add-entry" data-title="Register Equipment">＋ Register Equipment</button><input class="search" placeholder="Search equipment"></div>
           <div class="metrics" style="grid-template-columns:repeat(3,1fr)">
-            <div class="metric"><div class="metric-label">Total Equipment</div><div class="metric-value">46</div></div>
-            <div class="metric"><div class="metric-label">In Use</div><div class="metric-value">31</div><div class="metric-change"><span class="up">67% utilization</span></div></div>
-            <div class="metric"><div class="metric-label">Maintenance Due</div><div class="metric-value">5</div><div class="metric-change"><span class="down">2 overdue</span></div></div>
+            <div class="metric"><div class="metric-label">Total Equipment</div><div class="metric-value" id="equipmentCount">0</div></div>
+            <div class="metric"><div class="metric-label">In Use</div><div class="metric-value" id="equipmentInUseCount">0</div></div>
+            <div class="metric"><div class="metric-label">Maintenance Due</div><div class="metric-value" id="equipmentMaintenanceCount">0</div></div>
           </div>
-          <div class="card"><div class="card-head"><h3>Equipment Fleet</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Equipment</th><th>ID</th><th>Site</th><th>Operator</th><th>Condition</th><th>Status</th></tr></thead><tbody>
-            <tr><td><strong>Excavator JCB 215</strong></td><td>EQ-014</td><td>Meera Valley</td><td>M. Rathod</td><td>Good</td><td><span class="badge badge-green">In Use</span></td></tr>
-            <tr><td><strong>Tower Crane TC-602</strong></td><td>EQ-008</td><td>Riverbend</td><td>S. Mehta</td><td>Excellent</td><td><span class="badge badge-green">In Use</span></td></tr>
-            <tr><td><strong>Concrete Mixer CM-20</strong></td><td>EQ-021</td><td>Depot</td><td>—</td><td>Fair</td><td><span class="badge badge-yellow">Maintenance</span></td></tr>
+          <div class="card"><div class="card-head"><h3>Equipment Fleet</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Equipment</th><th>ID</th><th>Site</th><th>Operator</th><th>Condition</th><th>Status</th></tr></thead><tbody id="equipmentRecords">
           </tbody></table></div></div>
         </section>
 
@@ -675,9 +681,6 @@
             <div class="metric"><div class="metric-label">Under Maintenance</div><div class="metric-value" id="maintenanceAssetCount">0</div></div>
           </div>
           <div class="card"><div class="card-head"><h3>Asset Register</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Asset</th><th>Asset ID</th><th>Category</th><th>Location</th><th>Purchase Value</th><th>Condition</th><th>Status</th></tr></thead><tbody id="assetRecords">
-            <tr><td><strong>Hydraulic Excavator JCB</strong></td><td>AST-0142</td><td>Plant & Machinery</td><td>Meera Valley</td><td>₹42.8 Lakh</td><td>Good</td><td><span class="badge badge-green">Operational</span></td></tr>
-            <tr><td><strong>Pickup Truck – MH 12</strong></td><td>AST-0088</td><td>Vehicles</td><td>Central Depot</td><td>₹11.6 Lakh</td><td>Fair</td><td><span class="badge badge-yellow">Maintenance</span></td></tr>
-            <tr><td><strong>Site Office Generator</strong></td><td>AST-0215</td><td>Plant & Machinery</td><td>Riverbend</td><td>₹8.2 Lakh</td><td>Excellent</td><td><span class="badge badge-green">Operational</span></td></tr>
           </tbody></table></div></div>
         </section>
 
@@ -690,9 +693,6 @@
             <div class="metric"><div class="metric-label">Reports Logged</div><div class="metric-value" id="maintenanceReportCount">0</div></div>
           </div>
           <div class="card"><div class="card-head"><h3>Maintenance Reports</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Report</th><th>Asset / Equipment</th><th>Type</th><th>Reported By</th><th>Scheduled Date</th><th>Cost</th><th>Status</th></tr></thead><tbody id="maintenanceRecords">
-            <tr><td><strong>MR-2408</strong></td><td>Concrete Mixer CM-20</td><td>Breakdown</td><td>V. Desai</td><td>10 Dec 2026</td><td>₹18,400</td><td><span class="badge badge-yellow">In Progress</span></td></tr>
-            <tr><td><strong>MR-2407</strong></td><td>Tower Crane TC-602</td><td>Inspection</td><td>S. Mehta</td><td>09 Dec 2026</td><td>₹6,200</td><td><span class="badge badge-green">Completed</span></td></tr>
-            <tr><td><strong>MR-2402</strong></td><td>Pickup Truck – MH 12</td><td>Preventive</td><td>Fleet Team</td><td>07 Dec 2026</td><td>₹24,800</td><td><span class="badge badge-red">Overdue</span></td></tr>
           </tbody></table></div></div>
         </section>
 
@@ -710,46 +710,34 @@
             <div class="metric"><div class="metric-label">Hours Logged</div><div class="metric-value" id="attendanceHoursTotal">0.0</div></div>
           </div>
           <div class="card"><div class="card-head"><h3>Attendance Register</h3><span class="muted">Workers, staff, and contractors</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Type</th><th>Trade / Role</th><th>Project</th><th>Date</th><th>Shift</th><th>Check-in</th><th>Check-out</th><th>Hours</th><th>Leave reason</th><th>Status</th></tr></thead><tbody id="attendanceRecords">
-            <tr><td><strong>Mahesh Rathod</strong></td><td>Worker</td><td>Operator</td><td>Meera Valley</td><td>10 Dec 2026</td><td>Day</td><td>08:02</td><td>18:10</td><td>10.1</td><td>—</td><td><span class="badge badge-green">Present</span></td></tr>
-            <tr><td><strong>Rakesh Solanki</strong></td><td>Worker</td><td>Mason</td><td>Riverbend</td><td>10 Dec 2026</td><td>Day</td><td>07:55</td><td>17:40</td><td>9.7</td><td>—</td><td><span class="badge badge-green">Present</span></td></tr>
-            <tr><td><strong>Imran Sheikh</strong></td><td>Worker</td><td>Welder</td><td>Shivam Heights</td><td>10 Dec 2026</td><td>Day</td><td>—</td><td>—</td><td>0.0</td><td>—</td><td><span class="badge badge-red">Absent</span></td></tr>
           </tbody></table></div></div>
         </section>
 
         <section class="page" id="accounts">
           <div class="metrics">
-            <div class="metric"><div class="metric-label">Total Receivable</div><div class="metric-value">₹9.42 Cr</div><div class="metric-change">38 invoices</div></div>
-            <div class="metric"><div class="metric-label">Total Payable</div><div class="metric-value">₹3.18 Cr</div><div class="metric-change">21 bills</div></div>
-            <div class="metric"><div class="metric-label">Cash Balance</div><div class="metric-value">₹1.74 Cr</div><div class="metric-change"><span class="up">+12%</span> this month</div></div>
-            <div class="metric"><div class="metric-label">Overdue</div><div class="metric-value">₹42.6 Lakh</div><div class="metric-change"><span class="down">9 invoices</span></div></div>
+            <div class="metric"><div class="metric-label">Total Receivable</div><div class="metric-value" id="accountsReceivable">₹0</div><div class="metric-change">Uncleared invoices</div></div>
+            <div class="metric"><div class="metric-label">Total Payable</div><div class="metric-value" id="accountsPayable">₹0</div><div class="metric-change">Uncleared bills</div></div>
+            <div class="metric"><div class="metric-label">Cash Balance</div><div class="metric-value" id="accountsCashBalance">₹0</div><div class="metric-change">Cleared receipts less bills</div></div>
+            <div class="metric"><div class="metric-label">Overdue</div><div class="metric-value" id="accountsOverdue">₹0</div><div class="metric-change">Overdue invoices</div></div>
           </div>
-          <div class="card"><div class="card-head"><h3>Recent Transactions</h3><button class="btn btn-primary" style="height:34px">＋ New Entry</button></div><div class="table-wrap"><table class="table"><thead><tr><th>Reference</th><th>Party</th><th>Type</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>
-            <tr><td>INV-927</td><td>Riverbend Ltd.</td><td>Invoice</td><td>05 Dec 2026</td><td>₹38.0 Lakh</td><td><span class="badge badge-red">Overdue</span></td></tr>
-            <tr><td>BILL-442</td><td>Metro Cement Co.</td><td>Bill</td><td>08 Dec 2026</td><td>₹12.4 Lakh</td><td><span class="badge badge-yellow">Pending</span></td></tr>
-            <tr><td>REC-210</td><td>Meera Group</td><td>Receipt</td><td>09 Dec 2026</td><td>₹64.2 Lakh</td><td><span class="badge badge-green">Cleared</span></td></tr>
+          <div class="card"><div class="card-head"><h3>Recent Transactions</h3><button class="btn btn-primary add-entry" data-title="New Account Entry" style="height:34px">＋ New Entry</button></div><div class="table-wrap"><table class="table"><thead><tr><th>Reference</th><th>Party</th><th>Type</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody id="accountRecords">
           </tbody></table></div></div>
         </section>
 
         <section class="page" id="vendors">
-          <div class="toolbar"><button class="btn btn-primary">＋ Add Party</button><input class="search" placeholder="Search parties"></div>
-          <div class="card"><div class="card-head"><h3>Vendors & Clients</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Party Name</th><th>Type</th><th>Contact</th><th>Phone</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>
-            <tr><td><strong>Riverbend Ltd.</strong></td><td>Client</td><td>Amit Shah</td><td>+91 98765 24010</td><td>₹38.0 Lakh</td><td><span class="badge badge-green">Active</span></td></tr>
-            <tr><td><strong>Metro Cement Co.</strong></td><td>Vendor</td><td>Kunal Jain</td><td>+91 98240 81622</td><td>₹12.4 Lakh</td><td><span class="badge badge-green">Active</span></td></tr>
-            <tr><td><strong>Arvind Steel Works</strong></td><td>Vendor</td><td>Priya Arvind</td><td>+91 97270 11820</td><td>₹28.7 Lakh</td><td><span class="badge badge-yellow">Review</span></td></tr>
+          <div class="toolbar"><button class="btn btn-primary add-entry" data-title="Add Party">＋ Add Party</button><input class="search" placeholder="Search parties"></div>
+          <div class="card"><div class="card-head"><h3>Vendors & Clients</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Party Name</th><th>Type</th><th>Contact</th><th>Phone</th><th>Outstanding</th><th>Status</th></tr></thead><tbody id="vendorRecords">
           </tbody></table></div></div>
         </section>
 
         <section class="page" id="reports">
-          <div class="toolbar"><select class="filter"><option>December 2026</option><option>November 2026</option></select><button class="btn btn-outline">Export Report</button></div>
+          <div class="toolbar"><button class="btn btn-outline" id="exportFinancialReportBtn">Export Project Report</button></div>
           <div class="metrics" style="grid-template-columns:repeat(3,1fr)">
-            <div class="metric"><div class="metric-label">Estimated Revenue</div><div class="metric-value">₹48.6 Cr</div></div>
-            <div class="metric"><div class="metric-label">Cost to Date</div><div class="metric-value">₹31.2 Cr</div></div>
-            <div class="metric"><div class="metric-label">Gross Margin</div><div class="metric-value">35.8%</div></div>
+            <div class="metric"><div class="metric-label">Projects</div><div class="metric-value" id="reportProjectCount">0</div></div>
+            <div class="metric"><div class="metric-label">Combined Budget</div><div class="metric-value" id="reportTotalBudget">₹0</div></div>
+            <div class="metric"><div class="metric-label">Average Progress</div><div class="metric-value" id="reportAverageProgress">0%</div></div>
           </div>
-          <div class="card"><div class="card-head"><h3>Project Financial Summary</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Project</th><th>Contract Value</th><th>Cost Incurred</th><th>Forecast</th><th>Margin</th></tr></thead><tbody>
-            <tr><td>Riverbend Business Park</td><td>₹14.8 Cr</td><td>₹8.9 Cr</td><td>₹13.1 Cr</td><td><span class="badge badge-green">11.5%</span></td></tr>
-            <tr><td>Shivam Heights</td><td>₹8.4 Cr</td><td>₹4.1 Cr</td><td>₹7.8 Cr</td><td><span class="badge badge-green">7.1%</span></td></tr>
-            <tr><td>Meera Valley Villas</td><td>₹6.2 Cr</td><td>₹2.6 Cr</td><td>₹6.8 Cr</td><td><span class="badge badge-red">-9.7%</span></td></tr>
+          <div class="card"><div class="card-head"><h3>Project Portfolio Summary</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Project</th><th>Budget</th><th>Progress</th><th>Status</th></tr></thead><tbody id="projectReportRecords">
           </tbody></table></div></div>
         </section>
       </div>
@@ -787,7 +775,7 @@
       procurement:"＋ Create Purchase Order", equipment:"＋ Register Equipment",
       assets:"＋ Register Asset", maintenance:"＋ Create Report",
       labor:"＋ Record Attendance", accounts:"＋ New Entry",
-      vendors:"＋ Add Party", reports:"＋ Export Report"
+      vendors:"＋ Add Party", reports:""
     };
 
     document.querySelectorAll(".nav-group-toggle").forEach(toggle => {
@@ -811,6 +799,7 @@
         document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
         document.getElementById(item.dataset.page).classList.add("active");
         document.getElementById("pageTitle").textContent = titles[item.dataset.page];
+        document.getElementById("addBtn").hidden = !addLabels[item.dataset.page];
         document.getElementById("addBtn").textContent = addLabels[item.dataset.page];
         document.getElementById("sidebar").classList.remove("open");
       });
@@ -827,8 +816,100 @@
     const entryForm = document.getElementById("entryForm");
     const entryFields = document.getElementById("entryFields");
     const inventoryBody = document.getElementById("materialInventory");
-    const storagePrefix = "buildcore.records.";
+    const authScreen = document.getElementById("authScreen");
+    const erpApp = document.getElementById("erpApp");
+    const authForm = document.getElementById("authForm");
+    const authError = document.getElementById("authError");
+    const apiState = {csrfToken:null,user:null,company:null,records:null};
+    let authMode = "login";
     let activeModule = null;
+
+    async function apiRequest(path, options) {
+      const requestOptions = Object.assign({credentials:"same-origin"}, options || {});
+      requestOptions.headers = Object.assign({"Content-Type":"application/json"}, requestOptions.headers || {});
+      if (requestOptions.method && requestOptions.method !== "GET") {
+        requestOptions.headers["X-CSRF-Token"] = apiState.csrfToken || "";
+      }
+      const response = await fetch(path, requestOptions);
+      let payload = {};
+      try {
+        payload = await response.json();
+      } catch (error) {
+        throw new Error("The server returned an unreadable response.");
+      }
+      if (!response.ok) throw new Error(payload.error || "The server could not complete the request.");
+      return payload;
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const registering = mode === "register";
+      document.getElementById("showLogin").classList.toggle("active", !registering);
+      document.getElementById("showLogin").setAttribute("aria-selected", String(!registering));
+      document.getElementById("showRegister").classList.toggle("active", registering);
+      document.getElementById("showRegister").setAttribute("aria-selected", String(registering));
+      document.querySelectorAll("[data-register-only]").forEach(field => {
+        field.hidden = !registering;
+        const input = field.querySelector("input");
+        input.required = registering && input.name === "name";
+      });
+      authForm.elements.password.autocomplete = registering ? "new-password" : "current-password";
+      document.getElementById("authSubmit").textContent = registering ? "Create company account" : "Sign in";
+      authError.textContent = "";
+    }
+
+    function showAuth(message) {
+      apiState.user = null;
+      apiState.company = null;
+      erpApp.hidden = true;
+      authScreen.hidden = false;
+      authError.textContent = message || "";
+    }
+
+    async function loadCompanyData() {
+      const data = await apiRequest("/api/data");
+      apiState.records = data.records;
+      Object.keys(moduleConfigs).forEach(key => {
+        const config = moduleConfigs[key];
+        document.getElementById(config.tableId).replaceChildren();
+        (data.records[key] || []).forEach(record => renderRecord(config, record));
+      });
+      inventoryBody.replaceChildren();
+      data.inventory.forEach(renderInventoryItem);
+      updateProjectCount();
+      updateProjectMetrics();
+      updateModuleMetrics();
+      updateExtendedMetrics();
+      renderDashboardActivity();
+      filterAttendanceRows();
+    }
+
+    async function showCompany(sessionData) {
+      apiState.csrfToken = sessionData.csrfToken;
+      apiState.user = sessionData.user;
+      apiState.company = sessionData.company;
+      document.getElementById("welcomeHeading").textContent = "Welcome back, " + sessionData.user.name;
+      document.getElementById("sidebarUserName").textContent = sessionData.user.name;
+      document.getElementById("sidebarCompanyName").textContent = sessionData.company.name;
+      document.getElementById("sidebarAvatar").textContent = sessionData.user.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+      document.getElementById("accountName").textContent = sessionData.company.name;
+      document.getElementById("inviteBtn").hidden = sessionData.user.role !== "owner";
+      await loadCompanyData();
+      authScreen.hidden = true;
+      erpApp.hidden = false;
+    }
+
+    async function bootstrapAuth() {
+      const response = await fetch("/api/session", {credentials:"same-origin"});
+      const sessionData = await response.json();
+      if (!response.ok) throw new Error(sessionData.error || "Could not check your sign-in session.");
+      apiState.csrfToken = sessionData.csrfToken;
+      if (sessionData.authenticated) {
+        await showCompany(sessionData);
+      } else {
+        showAuth();
+      }
+    }
 
     const constructionTypes = [
       {name:"Residential",summary:"Homes, apartments, villas, and housing communities.",needs:["Land, zoning, permits, and utility connections","Architectural, structural, and MEP coordination","BOQ/BOM, material procurement, and subcontractors","Inspections, safety, handover, and defects tracking"]},
@@ -1068,6 +1149,113 @@
             costText:formatCurrency(values.cost)
           });
         }
+      },
+      tasks: {
+        storageKey:"tasks", tableId:"taskRecords", prefix:"TASK",
+        fields:[
+          {key:"task",label:"Task / daily log",type:"text",required:true},
+          {key:"project",label:"Project",type:"text",required:true},
+          {key:"assignedTo",label:"Assigned to",type:"text"},
+          {key:"dueDate",label:"Due date",type:"date",required:true},
+          {key:"priority",label:"Priority",type:"select",options:["High","Medium","Normal"],required:true},
+          {key:"status",label:"Status",type:"select",options:["Scheduled","In Progress","Completed","Blocked"],required:true}
+        ],
+        columns:[
+          {key:"task",bold:true},{key:"project"},{key:"assignedTo"},
+          {key:"dueDateText"},{key:"priority",badge:true},{key:"status",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            assignedTo:values.assignedTo.trim() || "—",
+            dueDateText:formatDate(values.dueDate)
+          });
+        }
+      },
+      procurement: {
+        storageKey:"procurement", tableId:"procurementRecords", prefix:"PO",
+        fields:[
+          {key:"vendor",label:"Vendor",type:"text",required:true},
+          {key:"project",label:"Project",type:"text",required:true},
+          {key:"amount",label:"Order amount (₹)",type:"number",min:"0",step:"any",required:true},
+          {key:"orderDate",label:"Order date",type:"date",required:true},
+          {key:"status",label:"Status",type:"select",options:["Pending","Approved","Received","Cancelled"],required:true}
+        ],
+        columns:[
+          {key:"recordId",bold:true},{key:"vendor"},{key:"project"},
+          {key:"amountText"},{key:"orderDateText"},{key:"status",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            amountText:formatCurrency(values.amount),
+            orderDateText:formatDate(values.orderDate)
+          });
+        }
+      },
+      equipment: {
+        storageKey:"equipment", tableId:"equipmentRecords", prefix:"EQ",
+        fields:[
+          {key:"name",label:"Equipment name",type:"text",required:true},
+          {key:"site",label:"Site / location",type:"text",required:true},
+          {key:"operator",label:"Operator",type:"text"},
+          {key:"condition",label:"Condition",type:"select",options:["Excellent","Good","Fair","Poor"],required:true},
+          {key:"status",label:"Status",type:"select",options:["In Use","Idle","Maintenance"],required:true}
+        ],
+        columns:[
+          {key:"name",bold:true},{key:"recordId"},{key:"site"},
+          {key:"operator"},{key:"condition"},{key:"status",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            operator:values.operator.trim() || "—"
+          });
+        }
+      },
+      accounts: {
+        storageKey:"accounts", tableId:"accountRecords", prefix:"FIN",
+        fields:[
+          {key:"type",label:"Transaction type",type:"select",options:["Invoice","Bill","Receipt"],required:true},
+          {key:"party",label:"Client / vendor",type:"text",required:true},
+          {key:"date",label:"Transaction date",type:"date",required:true},
+          {key:"amount",label:"Amount (₹)",type:"number",min:"0",step:"any",required:true},
+          {key:"status",label:"Status",type:"select",options:["Pending","Cleared","Overdue"],required:true}
+        ],
+        columns:[
+          {key:"recordId",bold:true},{key:"party"},{key:"type"},
+          {key:"dateText"},{key:"amountText"},{key:"status",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            dateText:formatDate(values.date),
+            amountText:formatCurrency(values.amount)
+          });
+        }
+      },
+      vendors: {
+        storageKey:"vendors", tableId:"vendorRecords", prefix:"PTY",
+        fields:[
+          {key:"name",label:"Party name",type:"text",required:true},
+          {key:"type",label:"Party type",type:"select",options:["Vendor","Client"],required:true},
+          {key:"contact",label:"Contact person",type:"text"},
+          {key:"phone",label:"Phone",type:"tel"},
+          {key:"outstanding",label:"Outstanding amount (₹)",type:"number",min:"0",step:"any",value:"0",required:true},
+          {key:"status",label:"Status",type:"select",options:["Active","Review","Inactive"],required:true}
+        ],
+        columns:[
+          {key:"name",bold:true},{key:"type"},{key:"contact"},
+          {key:"phone"},{key:"outstandingText"},{key:"status",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            contact:values.contact.trim() || "—",
+            phone:values.phone.trim() || "—",
+            outstandingText:formatCurrency(values.outstanding)
+          });
+        }
       }
     };
 
@@ -1153,6 +1341,7 @@
         row.dataset.startDate = record.startDate;
       }
       document.getElementById(config.tableId).prepend(row);
+      if (config.storageKey === "projects") renderDashboardProjects();
     }
 
     function badgeClass(value) {
@@ -1180,18 +1369,60 @@
       badge.textContent = state.status;
     }
 
-    function applyProjectStatusOverrides() {
-      const saved = localStorage.getItem(storagePrefix + "project-status");
-      if (!saved) return;
-      const overrides = JSON.parse(saved);
-      Object.keys(overrides).forEach(projectId => {
-        const row = Array.from(document.getElementById("projectTable").rows)
-          .find(item => item.dataset.projectId === projectId);
-        if (row) setProjectRowState(row, overrides[projectId]);
+    function renderDashboardProjects() {
+      const container = document.getElementById("dashboardProjectList");
+      const rows = Array.from(document.getElementById("projectTable").rows).slice(0, 3);
+      container.replaceChildren();
+      if (!rows.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "Your projects will appear here.";
+        container.appendChild(empty);
+        return;
+      }
+      rows.forEach(row => {
+        const item = document.createElement("div");
+        item.className = "project-row";
+        const projectName = row.cells[0].textContent.trim();
+        const identity = document.createElement("div");
+        identity.className = "project-name";
+        const logo = document.createElement("div");
+        logo.className = "project-logo";
+        logo.textContent = projectName.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+        const details = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = projectName;
+        const location = document.createElement("small");
+        location.textContent = row.cells[2].textContent.trim();
+        details.append(name, location);
+        identity.append(logo, details);
+
+        const progressWrap = document.createElement("div");
+        progressWrap.className = "progress-wrap";
+        const progressLabel = document.createElement("small");
+        const progressTitle = document.createElement("span");
+        progressTitle.textContent = "Progress";
+        const progressValue = document.createElement("b");
+        progressValue.textContent = row.cells[5].textContent.trim();
+        progressLabel.append(progressTitle, progressValue);
+        const bar = document.createElement("div");
+        bar.className = "progress";
+        const fill = document.createElement("span");
+        fill.style.width = progressValue.textContent;
+        bar.appendChild(fill);
+        progressWrap.append(progressLabel, bar);
+
+        const statusCell = document.createElement("div");
+        const status = document.createElement("span");
+        status.className = "status " + (row.dataset.projectStatus === "Not Started" ? "status-planning" : "status-progress");
+        status.textContent = row.dataset.projectStatus;
+        statusCell.appendChild(status);
+        item.append(identity, progressWrap, statusCell);
+        container.appendChild(item);
       });
     }
 
-    function saveProjectStatus(values) {
+    async function saveProjectStatus(values) {
       const row = Array.from(document.getElementById("projectTable").rows)
         .find(item => item.dataset.projectId === values.projectId);
       if (!row) {
@@ -1207,17 +1438,26 @@
       if (values.status === "Not Started") progress = 0;
       const state = {status:values.status,progress,startDate:values.startDate};
       try {
-        const overrides = JSON.parse(localStorage.getItem(storagePrefix + "project-status") || "{}");
-        overrides[values.projectId] = state;
-        localStorage.setItem(storagePrefix + "project-status", JSON.stringify(overrides));
+        const response = await apiRequest(
+          "/api/records/projects/" + encodeURIComponent(values.projectId),
+          {method:"PUT",body:JSON.stringify(state)}
+        );
+        const record = response.record;
+        state.status = record.status;
+        state.progress = Number(String(record.progress).replace("%", ""));
+        state.startDate = record.startDate;
+        const projectIndex = apiState.records.project.findIndex(item => item.recordId === record.recordId);
+        if (projectIndex !== -1) apiState.records.project[projectIndex] = record;
       } catch (error) {
         console.error("Could not save project status.", error);
-        showToast("Could not save project status. Check browser storage.");
+        showToast(error.message || "Could not save project status.");
         return false;
       }
       setProjectRowState(row, state);
       updateProjectCount();
       updateProjectMetrics();
+      renderDashboardProjects();
+      updateExtendedMetrics();
       filterProjectRows();
       return true;
     }
@@ -1262,6 +1502,9 @@
       document.getElementById("projectNotStartedCount").textContent = counts.notStarted;
       document.getElementById("projectOnHoldCount").textContent = counts.onHold;
       document.getElementById("projectCompletedCount").textContent = counts.completed;
+      document.getElementById("healthInProgress").textContent = counts.inProgress;
+      document.getElementById("healthOnHold").textContent = counts.onHold;
+      document.getElementById("healthCompleted").textContent = counts.completed;
     }
 
     function updateInventoryStatus(row) {
@@ -1339,14 +1582,124 @@
       ).toFixed(1);
     }
 
-    function renderSavedRecords() {
-      Object.keys(moduleConfigs).forEach(key => {
-        const config = moduleConfigs[key];
-        const saved = localStorage.getItem(storagePrefix + config.storageKey);
-        if (!saved) return;
-        const records = JSON.parse(saved);
-        if (!Array.isArray(records)) throw new Error("Saved " + key + " records are not a list.");
-        records.forEach(record => renderRecord(config, record));
+    function updateExtendedMetrics() {
+      if (!apiState.records) return;
+      const records = apiState.records;
+      const tasks = records.tasks || [];
+      const orders = records.procurement || [];
+      const equipment = records.equipment || [];
+      const transactions = records.accounts || [];
+      const projects = records.project || [];
+
+      document.getElementById("dashboardOpenTasks").textContent =
+        tasks.filter(task => task.status !== "Completed").length;
+      document.getElementById("dashboardPurchaseOrders").textContent = orders.length;
+      document.getElementById("dashboardEquipmentCount").textContent = equipment.length;
+
+      document.getElementById("equipmentCount").textContent = equipment.length;
+      document.getElementById("equipmentInUseCount").textContent =
+        equipment.filter(item => item.status === "In Use").length;
+      document.getElementById("equipmentMaintenanceCount").textContent =
+        equipment.filter(item => item.status === "Maintenance").length;
+
+      const amount = record => Number(record.amount) || 0;
+      const receivable = transactions.filter(item => item.type === "Invoice" && item.status !== "Cleared")
+        .reduce((total, item) => total + amount(item), 0);
+      const payable = transactions.filter(item => item.type === "Bill" && item.status !== "Cleared")
+        .reduce((total, item) => total + amount(item), 0);
+      const receipts = transactions.filter(item => item.type === "Receipt" && item.status === "Cleared")
+        .reduce((total, item) => total + amount(item), 0);
+      const clearedBills = transactions.filter(item => item.type === "Bill" && item.status === "Cleared")
+        .reduce((total, item) => total + amount(item), 0);
+      const overdue = transactions.filter(item => item.type === "Invoice" && item.status === "Overdue")
+        .reduce((total, item) => total + amount(item), 0);
+      document.getElementById("accountsReceivable").textContent = formatCurrency(receivable);
+      document.getElementById("accountsPayable").textContent = formatCurrency(payable);
+      document.getElementById("accountsCashBalance").textContent = formatCurrency(receipts - clearedBills);
+      document.getElementById("accountsOverdue").textContent = formatCurrency(overdue);
+
+      const totalBudget = projects.reduce((total, project) => total + (Number(project.budget) || 0), 0);
+      const averageProgress = projects.length
+        ? projects.reduce((total, project) => total + (Number(String(project.progress).replace("%", "")) || 0), 0) / projects.length
+        : 0;
+      document.getElementById("reportProjectCount").textContent = projects.length;
+      document.getElementById("reportTotalBudget").textContent = formatCurrency(totalBudget);
+      document.getElementById("reportAverageProgress").textContent = averageProgress.toFixed(1) + "%";
+
+      const reportBody = document.getElementById("projectReportRecords");
+      reportBody.replaceChildren();
+      if (!projects.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 4;
+        cell.className = "muted";
+        cell.textContent = "Add projects to see the portfolio report.";
+        row.appendChild(cell);
+        reportBody.appendChild(row);
+      } else {
+        projects.slice().reverse().forEach(project => {
+          const row = document.createElement("tr");
+          [project.name,project.budgetText,project.progress].forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value || "";
+            row.appendChild(cell);
+          });
+          const statusCell = document.createElement("td");
+          const badge = document.createElement("span");
+          badge.className = "badge " + badgeClass(project.status);
+          badge.textContent = project.status;
+          statusCell.appendChild(badge);
+          row.appendChild(statusCell);
+          reportBody.appendChild(row);
+        });
+      }
+    }
+
+    function renderDashboardActivity() {
+      if (!apiState.records) return;
+      const summaries = {
+        project:record => ["Project created: " + record.name,record.location],
+        tasks:record => ["Task added: " + record.task,record.project],
+        procurement:record => ["Purchase order: " + record.vendor,record.project],
+        equipment:record => ["Equipment registered: " + record.name,record.site],
+        accounts:record => [record.type + ": " + record.party,record.amountText],
+        vendors:record => ["Party added: " + record.name,record.type],
+        wastage:record => ["Wastage recorded: " + record.material,record.project],
+        stock:record => [record.type + ": " + record.material,record.location],
+        bom:record => ["BOM created: " + record.workItem,record.project],
+        mrp:record => ["MRP planned: " + record.material,record.requiredDate],
+        labor:record => ["Attendance recorded: " + record.name,record.project],
+        assets:record => ["Asset registered: " + record.name,record.location],
+        maintenance:record => ["Maintenance logged: " + record.asset,record.status]
+      };
+      const activity = Object.keys(summaries).flatMap(module =>
+        (apiState.records[module] || []).map(record => ({
+          createdAt:record.createdAt || "",
+          summary:summaries[module](record)
+        }))
+      ).sort((left, right) => String(right.createdAt).localeCompare(String(left.createdAt))).slice(0, 5);
+      const container = document.getElementById("dashboardRecentActivity");
+      container.replaceChildren();
+      if (!activity.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "Activity will appear when you save records.";
+        container.appendChild(empty);
+        return;
+      }
+      activity.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "activity-item";
+        const dot = document.createElement("div");
+        dot.className = "activity-dot";
+        const details = document.createElement("div");
+        const description = document.createElement("p");
+        description.textContent = item.summary[0] || "";
+        const context = document.createElement("small");
+        context.textContent = item.summary[1] || "";
+        details.append(description, context);
+        row.append(dot, details);
+        container.appendChild(row);
       });
     }
 
@@ -1419,16 +1772,36 @@
       });
     }
 
-    function renderInventoryBalances() {
-      const saved = localStorage.getItem(storagePrefix + "stock-balances");
-      if (!saved) return;
-      const balances = JSON.parse(saved);
-      Object.keys(balances).forEach(material => {
-        const row = Array.from(inventoryBody.rows).find(item => item.cells[0].textContent.trim() === material);
-        if (!row) return;
-        row.cells[2].textContent = balances[material].quantity;
-        row.cells[4].textContent = balances[material].available;
+    function renderInventoryItem(item) {
+      const row = document.createElement("tr");
+      [item.material,item.category,Number(item.quantity).toLocaleString("en-IN"),item.unit,
+        Number(item.available).toLocaleString("en-IN")].forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
       });
+      const statusCell = document.createElement("td");
+      const badge = document.createElement("span");
+      badge.className = "badge " + badgeClass(item.status);
+      badge.textContent = item.status;
+      statusCell.appendChild(badge);
+      row.appendChild(statusCell);
+      inventoryBody.prepend(row);
+      updateModuleMetrics();
+    }
+
+    function updateInventoryItem(item) {
+      const row = Array.from(inventoryBody.rows).find(existing =>
+        existing.cells[0].textContent.trim() === item.material
+      );
+      if (!row) {
+        renderInventoryItem(item);
+        return;
+      }
+      row.cells[2].textContent = Number(item.quantity).toLocaleString("en-IN");
+      row.cells[4].textContent = Number(item.available).toLocaleString("en-IN");
+      updateInventoryStatus(row);
+      updateModuleMetrics();
     }
 
     function renderFields(fields, values) {
@@ -1476,6 +1849,13 @@
           {key:"progress",label:"Progress (%)",type:"number",min:"0",max:"100",step:"1",required:true},
           {key:"startDate",label:"Planned start date",type:"date"}
         ], {});
+      } else if (activeModule === "inventory") {
+        renderFields([
+          {key:"material",label:"Material name",type:"text",required:true},
+          {key:"category",label:"Category",type:"select",options:["Cement","Steel","Aggregate","Timber","Electrical","Plumbing","Other"],required:true},
+          {key:"quantity",label:"Starting quantity",type:"number",min:"0",step:"any",value:"0",required:true},
+          {key:"unit",label:"Unit",type:"select",options:["Bags","kg","Tonnes","Cubic m","Pieces","Litres"],required:true}
+        ], {});
       } else if (config) {
         renderFields(config.fields, {});
         if (activeModule === "project") {
@@ -1499,7 +1879,13 @@
               const row = Array.from(inventoryBody.rows).find(item => item.cells[0].textContent.trim() === materialField.value);
               if (!row) return;
               const unit = row.cells[3].textContent.trim();
-              if (Array.from(unitField.options).some(option => option.value === unit)) unitField.value = unit;
+              if (!Array.from(unitField.options).some(option => option.value === unit)) {
+                const option = document.createElement("option");
+                option.value = unit;
+                option.textContent = unit;
+                unitField.appendChild(option);
+              }
+              unitField.value = unit;
               if (availableField) availableField.value = row.cells[4].textContent.trim().replace(/,/g, "");
             };
             materialField.addEventListener("change", syncMaterial);
@@ -1524,9 +1910,9 @@
       const moduleKey = moduleConfigs[activePage] ? activePage : (/project/i.test(title) ? "project" : null);
       openModal(title, moduleKey);
     });
-    document.querySelectorAll("#addTaskBtn,#addMaterialBtn,#addPOBtn").forEach(btn => {
-      btn.addEventListener("click", () => openModal(btn.textContent.replace("＋ ","")));
-    });
+    document.getElementById("addTaskBtn").addEventListener("click", () => openModal("Add Task", "tasks"));
+    document.getElementById("addPOBtn").addEventListener("click", () => openModal("Create Purchase Order", "procurement"));
+    document.getElementById("addMaterialBtn").addEventListener("click", () => openModal("Add Material", "inventory"));
     document.querySelectorAll(".add-entry").forEach(btn => {
       btn.addEventListener("click", () => openModal(btn.dataset.title, btn.closest(".page").id));
     });
@@ -1559,22 +1945,54 @@
         ["Report","Asset / Equipment","Type","Reported By","Scheduled Date","Cost","Status"], rows);
       showToast("Maintenance report exported.");
     });
+    document.getElementById("exportFinancialReportBtn").addEventListener("click", () => {
+      const projects = apiState.records.project || [];
+      if (!projects.length) {
+        showToast("There are no projects to export.");
+        return;
+      }
+      downloadCsv("project-portfolio-report.csv",
+        ["Project","Client","Type","Location","Budget","Progress","Status"],
+        projects.map(project => [
+          project.name,project.client,project.type,project.location,
+          project.budgetText,project.progress,project.status
+        ])
+      );
+      showToast("Project report exported.");
+    });
     document.getElementById("closeModal").addEventListener("click", closeModal);
     document.getElementById("cancelModal").addEventListener("click", closeModal);
     modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
-    entryForm.addEventListener("submit", event => {
+    entryForm.addEventListener("submit", async event => {
       event.preventDefault();
       if (!activeModule) {
         closeModal();
-        showToast("Entry saved successfully");
+        showToast("This section is not connected to the backend yet.");
         return;
       }
       if (activeModule === "projectUpdate") {
         const values = Object.fromEntries(new FormData(entryForm).entries());
-        if (saveProjectStatus(values)) {
+        if (await saveProjectStatus(values)) {
           closeModal();
           entryForm.reset();
           showToast("Project status updated.");
+        }
+        return;
+      }
+      if (activeModule === "inventory") {
+        const values = Object.fromEntries(new FormData(entryForm).entries());
+        try {
+          const response = await apiRequest("/api/inventory", {
+            method:"POST",
+            body:JSON.stringify(values)
+          });
+          renderInventoryItem(response.inventory);
+          closeModal();
+          entryForm.reset();
+          showToast("Material added to company inventory.");
+        } catch (error) {
+          console.error("Could not save inventory item.", error);
+          showToast(error.message || "Could not save inventory item.");
         }
         return;
       }
@@ -1595,102 +2013,34 @@
         }
       }
       const record = config.create(values);
-      let balanceUpdate = null;
-      let balanceRow = null;
-
-      if (activeModule === "stock" || activeModule === "wastage") {
-        balanceRow = Array.from(inventoryBody.rows).find(row =>
-          row.cells[0].textContent.trim() === values.material
-        );
-        if (balanceRow) {
-          if (values.unit !== balanceRow.cells[3].textContent.trim()) {
-            showToast("Select the inventory unit for this material.");
-            return;
-          }
-          const quantity = Number(values.quantity);
-          const currentTotal = Number(balanceRow.cells[2].textContent.replace(/,/g, ""));
-          const currentAvailable = Number(balanceRow.cells[4].textContent.replace(/,/g, ""));
-          const isStockIn = activeModule === "stock" && values.type === "Stock In";
-          if (!isStockIn && quantity > currentAvailable) {
-            showToast("Quantity exceeds the available stock.");
-            return;
-          }
-          const direction = isStockIn ? 1 : -1;
-          let balances;
-          try {
-            balances = JSON.parse(localStorage.getItem(storagePrefix + "stock-balances") || "{}");
-          } catch (error) {
-            console.error("Could not read inventory balances.", error);
-            showToast("Saved stock balances could not be read.");
-            return;
-          }
-          if (!balances || typeof balances !== "object" || Array.isArray(balances)) {
-            showToast("Saved stock balances have an invalid format.");
-            return;
-          }
-          balances[values.material] = {
-            quantity:currentTotal + direction * quantity,
-            available:currentAvailable + direction * quantity
-          };
-          balanceUpdate = balances;
-        }
-      }
-
-      const recordsKey = storagePrefix + config.storageKey;
-      const balancesKey = storagePrefix + "stock-balances";
-      const priorRecords = localStorage.getItem(recordsKey);
-      const priorBalances = balanceUpdate ? localStorage.getItem(balancesKey) : null;
       try {
-        const records = JSON.parse(priorRecords || "[]");
-        records.push(record);
-        localStorage.setItem(recordsKey, JSON.stringify(records));
-        if (balanceUpdate) localStorage.setItem(balancesKey, JSON.stringify(balanceUpdate));
+        const response = await apiRequest("/api/records/" + activeModule, {
+          method:"POST",
+          body:JSON.stringify(record)
+        });
+        renderRecord(config, response.record);
+        apiState.records[activeModule].push(response.record);
+        if (response.inventory) updateInventoryItem(response.inventory);
       } catch (error) {
-        try {
-          if (priorRecords === null) localStorage.removeItem(recordsKey);
-          else localStorage.setItem(recordsKey, priorRecords);
-          if (balanceUpdate) {
-            if (priorBalances === null) localStorage.removeItem(balancesKey);
-            else localStorage.setItem(balancesKey, priorBalances);
-          }
-        } catch (rollbackError) {
-          console.error("Could not roll back a partially saved record.", rollbackError);
-        }
         console.error("Could not save " + activeModule + " record.", error);
-        showToast("Could not save record. Check browser storage.");
+        showToast(error.message || "Could not save record.");
         return;
       }
-      if (balanceUpdate && balanceRow) {
-        balanceRow.cells[2].textContent = balanceUpdate[values.material].quantity;
-        balanceRow.cells[4].textContent = balanceUpdate[values.material].available;
-        updateInventoryStatus(balanceRow);
-      }
-      renderRecord(config, record);
       if (activeModule === "project") {
         updateProjectCount();
         updateProjectMetrics();
       }
       updateModuleMetrics();
+      updateExtendedMetrics();
+      renderDashboardActivity();
       if (activeModule === "labor") filterAttendanceRows();
       closeModal();
       entryForm.reset();
       showToast("Record saved successfully");
     });
 
-    try {
-      renderConstructionTypes();
-      renderInventoryBalances();
-      Array.from(inventoryBody.rows).forEach(updateInventoryStatus);
-      renderSavedRecords();
-      applyProjectStatusOverrides();
-      updateProjectCount();
-      updateProjectMetrics();
-      updateModuleMetrics();
-      filterAttendanceRows();
-    } catch (error) {
-      console.error("Could not load saved module data.", error);
-      showToast("Could not load saved module data. Check browser storage.");
-    }
+    renderConstructionTypes();
+    renderDashboardProjects();
 
     document.getElementById("menuBtn").addEventListener("click", () => {
       document.getElementById("sidebar").classList.toggle("open");
@@ -1754,6 +2104,55 @@
         });
         filterAttendanceRows();
       });
+    });
+
+    document.getElementById("showLogin").addEventListener("click", () => setAuthMode("login"));
+    document.getElementById("showRegister").addEventListener("click", () => setAuthMode("register"));
+    authForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      authError.textContent = "";
+      const values = Object.fromEntries(new FormData(authForm).entries());
+      const route = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+      try {
+        const sessionData = await apiRequest(route, {
+          method:"POST",
+          body:JSON.stringify(values)
+        });
+        authForm.reset();
+        await showCompany(sessionData);
+      } catch (error) {
+        authError.textContent = error.message || "Could not sign in.";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      try {
+        await apiRequest("/api/auth/logout", {method:"POST",body:"{}"});
+        const response = await fetch("/api/session", {credentials:"same-origin"});
+        const sessionData = await response.json();
+        apiState.csrfToken = sessionData.csrfToken;
+        showAuth();
+        setAuthMode("login");
+      } catch (error) {
+        showToast(error.message || "Could not sign out.");
+      }
+    });
+
+    document.getElementById("inviteBtn").addEventListener("click", async () => {
+      try {
+        const response = await apiRequest("/api/company/invite-code", {
+          method:"POST",
+          body:"{}"
+        });
+        window.prompt("Share this invitation code with your teammate:", response.inviteCode);
+      } catch (error) {
+        showToast(error.message || "Could not create an invitation code.");
+      }
+    });
+
+    bootstrapAuth().catch(error => {
+      console.error("Could not start the company workspace.", error);
+      showAuth(error.message || "Could not connect to the backend. Start the server and reload.");
     });
   </script>
 </body>
