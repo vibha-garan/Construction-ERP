@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: rrr-construction-erp
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rrr-construction-erp-db
+          property: connectionString
+
+databases:
+  - name: rrr-construction-erp-db
+    databaseName: construction_erp
+    plan: free

@@ -1,9 +1,21 @@
 import unittest
 
-from app import create_app, db
+from app import create_app, db, normalize_database_url
 
 
 class BackendApiTests(unittest.TestCase):
+    def test_postgres_urls_use_psycopg_driver(self):
+        for scheme in ("postgres://", "postgresql://"):
+            with self.subTest(scheme=scheme):
+                self.assertEqual(
+                    normalize_database_url(scheme + "user:pass@host/db"),
+                    "postgresql+psycopg://user:pass@host/db",
+                )
+        self.assertEqual(
+            normalize_database_url("sqlite:///app.db"),
+            "sqlite:///app.db",
+        )
+
     def setUp(self):
         self.app = create_app(
             {

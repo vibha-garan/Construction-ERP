@@ -266,8 +266,7 @@ def create_app(test_config=None):
         "DATABASE_URL",
         "sqlite:///" + os.path.join(app.instance_path, "construction_erp.db").replace("\\", "/"),
     )
-    if database_url.startswith("postgres://"):
-        database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+    database_url = normalize_database_url(database_url)
 
     app.config.update(
         SECRET_KEY=secret_key or secrets.token_hex(32),
@@ -555,6 +554,13 @@ def create_app(test_config=None):
         return _json_error("Request is too large.", 413)
 
     return app
+
+
+def normalize_database_url(database_url):
+    for scheme in ("postgres://", "postgresql://"):
+        if database_url.startswith(scheme):
+            return "postgresql+psycopg://" + database_url[len(scheme):]
+    return database_url
 
 
 app = create_app()
