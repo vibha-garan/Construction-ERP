@@ -527,7 +527,7 @@
 
       <div class="content">
         <div class="demo-notice">
-          <span><strong>Company workspace.</strong> Projects, inventory, wastage, stock, BOM, MRP, tasks, procurement, equipment, accounts, vendors, assets, maintenance, and attendance are saved to your account.</span>
+          <span><strong>Company workspace.</strong> Projects, inventory, wastage, stock, BOM, MRP, purchase requisitions, tasks, procurement, equipment, accounts, vendors, assets, maintenance, and attendance are saved to your account.</span>
           <button class="btn btn-outline" style="height:32px" data-go="constructionTypes">Explore construction workflows</button>
         </div>
         <section class="page active" id="dashboard">
@@ -657,6 +657,8 @@
 
         <section class="page" id="procurement">
           <div class="toolbar"><button class="btn btn-primary" id="addPOBtn">＋ Create Purchase Order</button><select class="filter"><option>All purchase orders</option></select></div>
+          <div class="card"><div class="card-head"><h3>Purchase Requisitions</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>Requisition</th><th>Items</th><th>Materials</th><th>Status</th></tr></thead><tbody id="requisitionRecords">
+          </tbody></table></div></div>
           <div class="card"><div class="card-head"><h3>Purchase Orders</h3></div><div class="table-wrap"><table class="table"><thead><tr><th>PO Number</th><th>Vendor</th><th>Project</th><th>Amount</th><th>Order Date</th><th>Status</th></tr></thead><tbody id="procurementRecords">
           </tbody></table></div></div>
         </section>
@@ -1193,6 +1195,13 @@
           });
         }
       },
+      requisitions: {
+        storageKey:"requisitions", tableId:"requisitionRecords", prefix:"REQ",
+        columns:[
+          {key:"recordId",bold:true},{key:"itemsCountText"},
+          {key:"materialsText"},{key:"status",badge:true}
+        ]
+      },
       equipment: {
         storageKey:"equipment", tableId:"equipmentRecords", prefix:"EQ",
         fields:[
@@ -1661,6 +1670,7 @@
         project:record => ["Project created: " + record.name,record.location],
         tasks:record => ["Task added: " + record.task,record.project],
         procurement:record => ["Purchase order: " + record.vendor,record.project],
+        requisitions:record => ["Purchase requisition created",record.materialsText],
         equipment:record => ["Equipment registered: " + record.name,record.site],
         accounts:record => [record.type + ": " + record.party,record.amountText],
         vendors:record => ["Party added: " + record.name,record.type],
@@ -1907,7 +1917,8 @@
     document.getElementById("addBtn").addEventListener("click", () => {
       const activePage = document.querySelector(".page.active").id;
       const title = document.getElementById("addBtn").textContent.replace(/^[＋⇄]\s*/, "");
-      const moduleKey = moduleConfigs[activePage] ? activePage : (/project/i.test(title) ? "project" : null);
+      const moduleKey = activePage === "materials" ? "inventory" :
+        moduleConfigs[activePage] ? activePage : (/project/i.test(title) ? "project" : null);
       openModal(title, moduleKey);
     });
     document.getElementById("addTaskBtn").addEventListener("click", () => openModal("Add Task", "tasks"));
@@ -1926,17 +1937,33 @@
       entryFields.querySelector('[name="progress"]').value = row.cells[5].textContent.replace("%", "");
       entryFields.querySelector('[name="startDate"]').value = row.dataset.startDate || "";
     });
-    document.getElementById("createRequisitionBtn").addEventListener("click", () => {
-      const rows = Array.from(document.getElementById("mrpRecords").rows)
-        .map(row => Array.from(row.cells).map(cell => cell.textContent.trim()))
-        .filter(cells => cells[4] && cells[4] !== "—" && cells[5] === "Purchase Requisition")
-        .map(cells => [cells[0], cells[1], cells[4]]);
-      if (!rows.length) {
+    document.getElementById("createRequisitionBtn").addEventListener("click", async () => {
+      const items = (apiState.records.mrp || []).map(record => ({
+        material:record.material,
+        requiredDate:record.requiredDate,
+        shortageQuantity:String(Math.max(
+          0,
+          Number(record.requiredQuantity) - Number(record.availableQuantity)
+        )),
+        unit:record.unit
+      })).filter(item => Number(item.shortageQuantity) > 0);
+      if (!items.length) {
         showToast("No material shortages to requisition.");
         return;
       }
-      downloadCsv("material-purchase-requisition.csv", ["Material","Required Date","Shortage"], rows);
-      showToast("Purchase requisition exported.");
+      try {
+        const response = await apiRequest("/api/records/requisitions", {
+          method:"POST",
+          body:JSON.stringify({items,status:"Pending"})
+        });
+        apiState.records.requisitions.push(response.record);
+        renderRecord(moduleConfigs.requisitions, response.record);
+        renderDashboardActivity();
+        showToast("Purchase requisition saved to Procurement.");
+      } catch (error) {
+        console.error("Could not save purchase requisition.", error);
+        showToast(error.message || "Could not save purchase requisition.");
+      }
     });
     document.getElementById("exportMaintenanceBtn").addEventListener("click", () => {
       const rows = Array.from(document.getElementById("maintenanceRecords").rows)

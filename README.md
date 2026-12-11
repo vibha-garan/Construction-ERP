@@ -16,7 +16,7 @@ The frontend is `project.html`; run `app.py` to serve it and its API. `Untitled-
 
 ## Connected operations
 
-Projects and project status, materials and inventory, material wastage, stock in/out, BOMs, MRP, tasks, procurement, equipment, accounts, vendors, assets, maintenance reports, and attendance use the authenticated API and company-scoped database records. Dashboard summaries and project portfolio reports are derived from saved company records; the project report can be exported as CSV.
+Projects and project status, materials and inventory, material wastage, stock in/out, BOMs, MRP, purchase requisitions, tasks, procurement, equipment, accounts, vendors, assets, maintenance reports, and attendance use the authenticated API and company-scoped database records. Dashboard summaries and project portfolio reports are derived from saved company records; the project report can be exported as CSV.
 
 Company owners can generate a teammate invitation from **Invite team**. Teammates choose **Create account** and enter that code to join the same company workspace.
 

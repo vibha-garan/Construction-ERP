@@ -268,6 +268,17 @@ class BackendApiTests(unittest.TestCase):
                 "orderDate": "2026-12-11",
                 "status": "Pending",
             },
+            "requisitions": {
+                "items": [
+                    {
+                        "material": "Cement",
+                        "requiredDate": "2026-12-20",
+                        "shortageQuantity": "10",
+                        "unit": "Bags",
+                    }
+                ],
+                "status": "Pending",
+            },
             "equipment": {
                 "name": "Excavator",
                 "site": "Site One",
@@ -297,6 +308,40 @@ class BackendApiTests(unittest.TestCase):
         data = self.client.get("/api/data").get_json()
         for module in payloads:
             self.assertEqual(len(data["records"][module]), 1)
+
+    def test_purchase_requisitions_reject_invalid_shortages(self):
+        self.assertEqual(self.register("owner@example.com").status_code, 201)
+        response = self.post_json(
+            "/api/records/requisitions",
+            {
+                "items": [
+                    {
+                        "material": "Cement",
+                        "requiredDate": "2026-12-20",
+                        "shortageQuantity": "0",
+                        "unit": "Bags",
+                    }
+                ],
+                "status": "Pending",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Shortage quantity", response.get_json()["error"])
+        valid_response = self.post_json(
+            "/api/records/requisitions",
+            {
+                "items": [
+                    {
+                        "material": "Electrical cable",
+                        "requiredDate": "2026-12-20",
+                        "shortageQuantity": "2",
+                        "unit": "Pieces",
+                    }
+                ],
+                "status": "Pending",
+            },
+        )
+        self.assertEqual(valid_response.status_code, 201, valid_response.get_json())
 
     def test_company_invitation_adds_user_to_same_company(self):
         self.assertEqual(self.register("owner@example.com", "Acme").status_code, 201)

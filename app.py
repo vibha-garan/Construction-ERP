@@ -27,6 +27,7 @@ MODULE_PREFIXES = {
     "maintenance": "MR",
     "tasks": "TASK",
     "procurement": "PO",
+    "requisitions": "REQ",
     "equipment": "EQ",
     "accounts": "FIN",
     "vendors": "PTY",
@@ -43,6 +44,7 @@ REQUIRED_FIELDS = {
     "maintenance": ("asset", "type", "reportedBy", "scheduledDate", "cost", "status"),
     "tasks": ("task", "project", "dueDate", "priority", "status"),
     "procurement": ("vendor", "project", "amount", "orderDate", "status"),
+    "requisitions": ("items", "status"),
     "equipment": ("name", "site", "condition", "status"),
     "accounts": ("type", "party", "date", "amount", "status"),
     "vendors": ("name", "type", "outstanding", "status"),
@@ -65,6 +67,7 @@ ALLOWED_VALUES = {
     ("tasks", "priority"): {"High", "Medium", "Normal"},
     ("tasks", "status"): {"Scheduled", "In Progress", "Completed", "Blocked"},
     ("procurement", "status"): {"Pending", "Approved", "Received", "Cancelled"},
+    ("requisitions", "status"): {"Pending", "Ordered", "Cancelled"},
     ("equipment", "condition"): {"Excellent", "Good", "Fair", "Poor"},
     ("equipment", "status"): {"In Use", "Idle", "Maintenance"},
     ("accounts", "type"): {"Invoice", "Bill", "Receipt"},
@@ -191,6 +194,29 @@ def _validate_record(module, data):
     for field, values in ALLOWED_VALUES.items():
         if field[0] == module and data.get(field[1]) not in values:
             raise ValueError(f"Choose a valid {field[1]}.")
+
+    if module == "requisitions":
+        items = data["items"]
+        if not isinstance(items, list) or not items or len(items) > 100:
+            raise ValueError("A requisition must contain between 1 and 100 shortage items.")
+        valid_units = {"Bags", "kg", "Tonnes", "Cubic m", "Pieces", "Litres"}
+        for item in items:
+            if not isinstance(item, dict):
+                raise ValueError("Each requisition item must contain material details.")
+            material = str(item.get("material", "")).strip()
+            required_date = str(item.get("requiredDate", "")).strip()
+            unit = str(item.get("unit", "")).strip()
+            if not material or len(material) > 160:
+                raise ValueError("Each requisition item must include a material name.")
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", required_date):
+                raise ValueError("Each requisition item must include a valid required date.")
+            try:
+                datetime.strptime(required_date, "%Y-%m-%d")
+            except ValueError:
+                raise ValueError("Each requisition item must include a valid required date.")
+            if unit not in valid_units:
+                raise ValueError("Choose a valid requisition unit.")
+            _finite_number(item.get("shortageQuantity"), "Shortage quantity", 0.01)
 
     numeric_fields = {
         "project": (("budget", 0), ("progress", 0)),
@@ -471,6 +497,12 @@ def create_app(test_config=None):
         data["recordId"] = record_id
         try:
             _validate_record(module, data)
+            if module == "requisitions":
+                item_count = len(data["items"])
+                data["itemsCountText"] = f"{item_count} item" if item_count == 1 else f"{item_count} items"
+                data["materialsText"] = ", ".join(
+                    dict.fromkeys(str(item["material"]).strip() for item in data["items"])
+                )
             item = _update_inventory_for_record(module, data, g.company.id)
             if module == "mrp":
                 material = str(data.get("material", "")).strip()
