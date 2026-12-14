@@ -16,9 +16,19 @@ The frontend is `project.html`; run `app.py` to serve it and its API. `Untitled-
 
 ## Connected operations
 
-Projects and project status, materials and inventory, material wastage, stock in/out, BOMs, MRP, purchase requisitions, tasks, procurement, equipment, accounts, vendors, assets, maintenance reports, and attendance use the authenticated API and company-scoped database records. Dashboard summaries and project portfolio reports are derived from saved company records; the project report can be exported as CSV.
+Projects and project status, materials and inventory, material wastage, stock in/out, BOMs, MRP, purchase requisitions, tasks, procurement, equipment, accounts, vendors, assets, maintenance reports, and attendance use the authenticated API and company-scoped database records.
 
-Company owners can generate a teammate invitation from **Invite team**. Teammates choose **Create account** and enter that code to join the same company workspace.
+The Highway Delivery workspace adds a project-linked contract BOQ, Measurement Book register, quality/test register, and RA bill register. **PAVER BLOCK** is available as a standalone operation. It captures block type/design, approved layer and road-work references, work stage, quantity in sq.ft or sq.m, user-entered rates, and a wastage allowance. The server converts area and calculates the paver, base-preparation, laying, and total BOQ amounts. Rates are not market-price recommendations; estimates exclude taxes and costs not entered. The procedure and specification checklist are planning guidance, not official NHAI forms or acceptance criteria. Confirm each contract's BOQ, approved drawings, specification, approval chain, and billing rules before use.
+
+Measurement entries must reference an active BOQ item, use its contract rate, and stay within the awarded quantity. RA bill net amounts are calculated and validated by the server. Four editable highway quick-start examples are available; they are saved only after a user reviews and submits the form.
+
+Dashboard summaries and project portfolio reports are derived from saved company records; the project report can be exported as CSV.
+
+## Role-based access
+
+The sign-in screen offers Admin / Owner only. Accounts cannot select their permissions during registration: a company owner creates the initial Admin / Owner account, then issues role-specific invitations from **Invite team**. Manager and Labour roles and invitation workflows remain available in the backend, but their login choices are not shown in the sign-in screen. Invite codes are single-active-code per company; generating another replaces the previous code. Share codes only with the intended teammate. Older unprefixed invitation codes continue to create Manager accounts, and existing `owner` / `member` accounts are treated as Admin / Owner and Manager.
+
+Admins / Owners can manage the full company workspace and issue Manager or Labour invitations. Managers can work with company projects, operations, and reports but cannot issue invitations. Labour accounts see only tasks assigned to them and their own attendance; they can submit attendance only for a project on one of their assigned tasks. Admin / Owner and Manager users assign a Labour account when creating a task. These restrictions are enforced by the API as well as the interface.
 
 ## Production deployment
 

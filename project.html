@@ -386,6 +386,14 @@
     .type-card p { margin:0 0 11px; color:var(--muted); font-size:12px; line-height:1.55; }
     .type-card ul, .needs-list { margin:0; padding-left:18px; color:#65756b; font-size:11px; line-height:1.7; }
     .needs-note { margin:0 0 16px; padding:11px 14px; background:#f8eee5; border:1px solid #eadbd0; border-radius:8px; color:#755744; font-size:12px; }
+    .highway-intro { margin:0 0 16px; color:var(--muted); line-height:1.6; }
+    .highway-samples { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+    .highway-sample { display:flex; flex-direction:column; align-items:flex-start; gap:9px; padding:15px; border:1px solid var(--line); border-radius:9px; background:var(--surface); }
+    .highway-sample strong { font-size:12px; }
+    .highway-sample small { min-height:32px; color:var(--muted); line-height:1.5; }
+    .paver-steps { margin:0;padding-left:20px;color:var(--muted);font-size:12px;line-height:1.6; }
+    .paver-steps li + li { margin-top:9px; }
+    .paver-steps strong { color:var(--ink); }
 
     .toast {
       position:fixed; right:24px; bottom:24px;
@@ -405,6 +413,14 @@
     .auth-switch { display:flex;gap:8px;margin:18px 0; }
     .auth-switch button { flex:1;height:38px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-weight:700; }
     .auth-switch button.active { background:var(--nav);border-color:var(--nav);color:white; }
+    .role-options { display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:14px 0 8px; }
+    .role-options button { min-height:42px;padding:6px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-size:11px;font-weight:800; }
+    .role-options button[aria-checked="true"] { border-color:var(--orange);background:#f4e8df;color:var(--orange-dark);box-shadow:inset 0 0 0 1px var(--orange); }
+    .role-help { margin:0 0 12px;color:var(--muted);font-size:11px;line-height:1.5; }
+    .invite-role-fields { display:grid;gap:12px; }
+    .invite-role-fields label { display:grid;gap:6px;font-size:12px;font-weight:700; }
+    .invite-role-fields select, .invite-role-fields input { height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:white; }
+    .invite-code-help { margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.5; }
     .auth-fields { display:grid;gap:13px; }
     .auth-fields label { display:grid;gap:6px;font-size:12px;font-weight:700; }
     .auth-fields input { height:42px;border:1px solid var(--line);border-radius:8px;padding:0 11px; }
@@ -417,6 +433,7 @@
       .lifecycle-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
       .grid-2 { grid-template-columns:1fr; }
       .type-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .highway-samples { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
     @media (max-width:760px) {
       .app { grid-template-columns:1fr; }
@@ -435,6 +452,7 @@
       .project-row { grid-template-columns:2fr 1fr 70px; }
       .project-row > :nth-child(3) { display:none; }
       .type-grid { grid-template-columns:1fr; }
+      .highway-samples { grid-template-columns:1fr; }
     }
   </style>
 </head>
@@ -449,6 +467,10 @@
         <button type="button" class="active" id="showLogin" role="tab" aria-selected="true">Sign in</button>
         <button type="button" id="showRegister" role="tab" aria-selected="false">Create account</button>
       </div>
+      <div class="role-options" id="loginRoleSelector" role="radiogroup" aria-label="Sign in as">
+        <button type="button" role="radio" data-login-role="admin" aria-checked="true">Admin / Owner</button>
+      </div>
+      <p class="role-help" id="roleHelp">Full company access. Admin / Owner accounts are created when a company is registered.</p>
       <form id="authForm">
         <div class="auth-fields">
           <label data-register-only hidden>Your name<input name="name" autocomplete="name" maxlength="120"></label>
@@ -460,7 +482,7 @@
         <p id="authError" class="auth-error" role="alert"></p>
         <button class="btn btn-primary" id="authSubmit" type="submit" style="width:100%;height:42px">Sign in</button>
       </form>
-      <p class="auth-help">Use an invitation code to join an existing company. If you create a new company, you can generate an invitation code for teammates after signing in.</p>
+      <p class="auth-help">Use an Admin / Owner account to sign in.</p>
     </div>
   </section>
   <div class="app" id="erpApp" hidden>
@@ -479,6 +501,17 @@
           <button class="nav-item" data-page="constructionTypes"><span class="nav-icon">▧</span> Construction Types & Needs</button>
           <button class="nav-item" data-page="tasks"><span class="nav-icon">✓</span> Tasks & Daily Logs</button>
         </div>
+        <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="highwayNav">
+          <span class="nav-group-label"><span class="nav-operation-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h18M5 19l2-8h10l2 8M9 11l1-5h4l1 5M12 6V3M9 14h.01M15 14h.01"/></svg></span>Highway Delivery</span><span class="nav-chevron">⌄</span>
+        </button>
+        <div class="nav-group" id="highwayNav" hidden>
+          <button class="nav-item" data-page="highway"><span class="nav-icon">▤</span> Highway Overview</button>
+          <button class="nav-item" data-page="boq"><span class="nav-icon">▦</span> Contract BOQ</button>
+          <button class="nav-item" data-page="measurement"><span class="nav-icon">≡</span> Measurement Book</button>
+          <button class="nav-item" data-page="quality"><span class="nav-icon">✓</span> Quality & Tests</button>
+          <button class="nav-item" data-page="ra_bills"><span class="nav-icon">₹</span> RA Bills</button>
+        </div>
+        <button class="nav-item" data-page="paver"><span class="nav-icon">▦</span> PAVER BLOCK</button>
         <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="materialsNav">
           <span class="nav-group-label"><span class="nav-operation-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="m3.5 7.7 8.5 4.4 8.5-4.4M12 12v9"/></svg></span>Materials & Procurement</span><span class="nav-chevron">⌄</span>
         </button>
@@ -505,7 +538,7 @@
       </nav>
       <div class="sidebar-footer">
         <div class="avatar" id="sidebarAvatar">RR</div>
-        <div><strong id="sidebarUserName">Account</strong><small id="sidebarCompanyName">Company</small></div>
+        <div><strong id="sidebarUserName">Account</strong><small id="sidebarCompanyName">Company</small><small id="sidebarRoleName">Admin / Owner</small></div>
       </div>
     </aside>
 
@@ -527,7 +560,7 @@
 
       <div class="content">
         <div class="demo-notice">
-          <span><strong>Company workspace.</strong> Projects, inventory, wastage, stock, BOM, MRP, purchase requisitions, tasks, procurement, equipment, accounts, vendors, assets, maintenance, and attendance are saved to your account.</span>
+          <span><strong>Company workspace.</strong> Projects, highway measurements, quality tests, RA bills, inventory, procurement, equipment, finance, maintenance, and attendance are saved to your account.</span>
           <button class="btn btn-outline" style="height:32px" data-go="constructionTypes">Explore construction workflows</button>
         </div>
         <section class="page active" id="dashboard">
@@ -596,6 +629,106 @@
         <section class="page" id="constructionTypes">
           <p class="needs-note">Choose a project type when creating a project to see its recommended ERP workflows. These are starting templates; confirm permits, codes, safety rules, and contract requirements with qualified local professionals.</p>
           <div class="type-grid" id="constructionTypeGrid"></div>
+        </section>
+
+        <section class="page" id="highway">
+          <div class="dashboard-welcome">
+            <div>
+              <div class="welcome-eyebrow">HIGHWAY DELIVERY WORKSPACE</div>
+              <h2>Plan, measure, verify, bill</h2>
+              <p>Connect site quantities, quality evidence, and payment progress to your projects.</p>
+            </div>
+            <div class="welcome-aside">Project-level operational records</div>
+          </div>
+          <p class="needs-note">These are configurable contractor workflows, not official NHAI forms or acceptance criteria. Confirm each contract's BOQ, specifications, approval chain, and billing rules before use.</p>
+          <div class="metrics lifecycle-metrics">
+            <div class="metric"><div class="metric-label">Highway Projects</div><div class="metric-value" id="highwayProjectCount">0</div></div>
+            <div class="metric"><div class="metric-label">Measurement Entries</div><div class="metric-value" id="highwayMeasurementCount">0</div></div>
+            <div class="metric"><div class="metric-label">Tests to Review</div><div class="metric-value" id="highwayQualityOpenCount">0</div></div>
+            <div class="metric"><div class="metric-label">Unpaid RA Bill Value</div><div class="metric-value" id="highwayRaOutstanding">₹0</div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Quick-start sample entries</h3><span class="muted">Prefill, review, then save</span></div>
+            <div class="card-body">
+              <p class="highway-intro">Create a project first. The measurement example uses an active BOQ item, so add the BOQ sample before trying that entry. Samples open editable forms linked to the first project in your list; nothing is saved until you submit.</p>
+              <div class="highway-samples">
+                <div class="highway-sample"><strong>BOQ · Embankment item</strong><small>Contract item code, unit, awarded quantity, and rate.</small><button class="btn btn-outline" type="button" data-highway-sample="boq-earthwork">Use sample</button></div>
+                <div class="highway-sample"><strong>Measurement · Embankment</strong><small>Choose an active BOQ item; value uses its approved rate.</small><button class="btn btn-outline" type="button" data-highway-sample="mb-earthwork">Use sample</button></div>
+                <div class="highway-sample"><strong>Quality · Field density</strong><small>Sample ID, layer, chainage, result, and review status.</small><button class="btn btn-outline" type="button" data-highway-sample="qc-density">Use sample</button></div>
+                <div class="highway-sample"><strong>RA Bill · Interim payment</strong><small>Billing period, gross amount, deductions, and net calculation.</small><button class="btn btn-outline" type="button" data-highway-sample="ra-interim">Use sample</button></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="boq">
+          <div class="toolbar"><button class="btn btn-primary add-entry" data-title="Add Contract BOQ Item">＋ Add BOQ Item</button><input class="search" placeholder="Search contract BOQ"></div>
+          <div class="card"><div class="card-head"><h3>Contract BOQ Schedule</h3><span class="muted" id="boqCount">0 items</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Item Code</th><th>Project</th><th>Work Item</th><th>Contract Qty</th><th>Unit</th><th>Rate</th><th>Contract Value</th><th>Status</th></tr></thead><tbody id="boqRecords"></tbody></table></div></div>
+        </section>
+
+        <section class="page" id="measurement">
+          <div class="toolbar"><button class="btn btn-primary add-entry" data-title="Add Measurement Book Entry">＋ Add Measurement</button><input class="search" placeholder="Search measurements"></div>
+          <div class="card"><div class="card-head"><h3>Measurement Book Register</h3><span class="muted">Quantities and values are calculated on the server</span></div><div class="table-wrap"><table class="table"><thead><tr><th>MB Ref</th><th>Project</th><th>BOQ Item</th><th>Chainage</th><th>Work Item</th><th>Measured Qty</th><th>Amount</th><th>Status</th></tr></thead><tbody id="measurementRecords"></tbody></table></div></div>
+        </section>
+
+        <section class="page" id="quality">
+          <div class="toolbar"><button class="btn btn-primary add-entry" data-title="Log Quality Test">＋ Log Test</button><input class="search" placeholder="Search test register"></div>
+          <div class="card"><div class="card-head"><h3>Quality & Test Register</h3><span class="muted">Record field results; verify acceptance limits against approved specifications</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Test Ref</th><th>Project</th><th>Chainage</th><th>Layer</th><th>Test Type</th><th>Sample ID</th><th>Test Date</th><th>Result</th><th>Status</th></tr></thead><tbody id="qualityRecords"></tbody></table></div></div>
+        </section>
+
+        <section class="page" id="ra_bills">
+          <div class="toolbar"><button class="btn btn-primary add-entry" data-title="Prepare RA Bill">＋ Prepare RA Bill</button><input class="search" placeholder="Search RA bills"></div>
+          <div class="card"><div class="card-head"><h3>Running Account Bill Register</h3><span class="muted">Net payable is calculated as gross less deductions</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Bill Ref</th><th>Project</th><th>Billing Period</th><th>Gross</th><th>Deductions</th><th>Net Payable</th><th>Status</th></tr></thead><tbody id="raBillRecords"></tbody></table></div></div>
+        </section>
+
+        <section class="page" id="paver">
+          <div class="dashboard-welcome">
+            <div>
+              <div class="welcome-eyebrow">ROAD WORKS OPERATION</div>
+              <h2>PAVER BLOCK</h2>
+              <p>Plan block selection, area quantities, road layers, laying progress, and a project BOQ estimate.</p>
+            </div>
+            <div class="welcome-aside">Project-linked estimate & BOQ</div>
+          </div>
+          <p class="needs-note">Enter your approved or quoted rates. Paver prices vary by location, material, thickness, supply, and contract. The estimate is a planning BOQ only; confirm measurements, taxes, inclusions, and specifications against the signed contract and approved drawings.</p>
+          <div class="metrics" style="grid-template-columns:repeat(3,1fr)">
+            <div class="metric"><div class="metric-label">Paver Work Items</div><div class="metric-value" id="paverEntryCount">0</div></div>
+            <div class="metric"><div class="metric-label">Net Area</div><div class="metric-value" id="paverAreaTotal">0 sq.ft</div><div class="metric-change" id="paverAreaMetricSqM">0 sq.m</div></div>
+            <div class="metric"><div class="metric-label">Estimated BOQ Total</div><div class="metric-value" id="paverEstimateTotal">₹0</div><div class="metric-change">Before taxes and other excluded costs</div></div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><h3>Paver Block Laying Procedure</h3></div>
+              <div class="card-body">
+                <ol class="paver-steps">
+                  <li><strong>Set out and verify.</strong> Check approved drawings, levels, drainage falls, access, utilities, boundaries, and the selected laying pattern.</li>
+                  <li><strong>Prepare the subgrade.</strong> Excavate to the design formation, remove unsuitable material, moisture-condition and compact as specified, and record required checks.</li>
+                  <li><strong>Build the road base.</strong> Place approved base/sub-base materials in designed layers and compact each layer to the project requirements; install edge restraints before laying where specified.</li>
+                  <li><strong>Place the bedding course.</strong> Screed the specified bedding material evenly to the approved thickness; avoid disturbing the prepared surface.</li>
+                  <li><strong>Lay and cut blocks.</strong> Start from a straight reference edge, maintain the agreed pattern and joint spacing, and carefully cut units at edges, covers, and interfaces.</li>
+                  <li><strong>Fill joints and compact.</strong> Use the specified joint filler and the block supplier's approved compaction method; top up joints as required without damaging the surface.</li>
+                  <li><strong>Inspect and hand over.</strong> Check line, level, drainage, edge restraint, joint filling, surface finish, and required quality records before opening the area.</li>
+                </ol>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Road Work Specification Checklist</h3></div>
+              <div class="card-body">
+                <p class="highway-intro">Record the controlling project reference and the actual approved layer details with each estimate:</p>
+                <ul class="needs-list">
+                  <li>Paver type, design pattern, nominal thickness, strength/class, and approved source</li>
+                  <li>Subgrade and base/sub-base material, layer thickness, compaction, and test requirements</li>
+                  <li>Bedding material and thickness, joint filler, edge restraints, and drainage/interface details</li>
+                  <li>Approved drawing, contract clause, or engineer's instruction used for the work</li>
+                </ul>
+                <p class="needs-note" style="margin:14px 0 0">No universal thickness, strength, or acceptance value is assumed here. Follow the approved project drawings, contract specifications, and engineer's direction.</p>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Paver Work Estimate & BOQ</h3><span class="muted">Area conversion and totals are calculated and validated by the server</span></div>
+            <div class="table-wrap"><table class="table"><thead><tr><th>Project / Work</th><th>Block & Design</th><th>Specification Summary</th><th>Net Area (sq.ft)</th><th>Net Area (sq.m)</th><th>Paver Qty incl. wastage (sq.ft)</th><th>Paver Rate / sq.ft</th><th>Paver Amount</th><th>Base Preparation</th><th>Laying</th><th>BOQ Estimate</th><th>Work Stage</th></tr></thead><tbody id="paverRecords"></tbody></table></div>
+          </div>
         </section>
 
         <section class="page" id="tasks">
@@ -755,12 +888,37 @@
       </form>
     </div>
   </div>
+  <div class="modal-backdrop" id="inviteModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="inviteModalTitle">
+      <div class="modal-head"><h3 id="inviteModalTitle">Invite a team member</h3><button class="menu-btn" id="closeInviteModal" type="button" aria-label="Close invite dialog">✕</button></div>
+      <div class="modal-body">
+        <div class="invite-role-fields">
+          <label for="inviteRole">Account role
+            <select id="inviteRole"><option value="manager">Manager</option><option value="labor">Labour</option></select>
+          </label>
+          <div id="inviteCodeWrap" hidden>
+            <label for="inviteCodeOutput">Role-specific invitation code
+              <input id="inviteCodeOutput" type="text" readonly>
+            </label>
+            <p class="invite-code-help">Share this code only with the intended teammate. Generating a new code replaces the previous company invitation.</p>
+          </div>
+        </div>
+        <p id="inviteError" class="auth-error" role="alert"></p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" id="cancelInvite" type="button">Close</button>
+        <button class="btn btn-primary" id="generateInvite" type="button">Generate invitation</button>
+      </div>
+    </section>
+  </div>
   <div class="toast" id="toast">Entry saved successfully</div>
 
   <script>
     const titles = {
       dashboard:"Dashboard", projects:"Projects", tasks:"Tasks & Daily Logs",
       constructionTypes:"Construction Types & Needs",
+      highway:"Highway Delivery Overview", boq:"Contract BOQ", measurement:"Measurement Book",
+      quality:"Quality & Tests", ra_bills:"RA Bills", paver:"PAVER BLOCK",
       materials:"Materials & Inventory", wastage:"Material Wastage",
       stock:"Stock In / Out", bom:"Bill of Materials",
       mrp:"Manufacturing Resource Planning", procurement:"Procurement",
@@ -772,6 +930,8 @@
     const addLabels = {
       dashboard:"＋ New Project", projects:"＋ New Project",
       constructionTypes:"＋ New Project", tasks:"＋ Add Task",
+      highway:"＋ New Highway Project", boq:"＋ Add BOQ Item", measurement:"＋ Add Measurement",
+      quality:"＋ Log Test", ra_bills:"＋ Prepare RA Bill", paver:"＋ Estimate Paver Work",
       materials:"＋ Add Material", wastage:"＋ Record Wastage",
       stock:"＋ Stock Entry", bom:"＋ Create BOM", mrp:"＋ Run MRP",
       procurement:"＋ Create Purchase Order", equipment:"＋ Register Equipment",
@@ -796,12 +956,15 @@
 
     document.querySelectorAll(".nav-item").forEach(item => {
       item.addEventListener("click", () => {
+        if (apiState.user && apiState.user.role === "labor" &&
+            !["tasks","labor"].includes(item.dataset.page)) return;
         document.querySelectorAll(".nav-item").forEach(i => i.classList.remove("active"));
         item.classList.add("active");
         document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
         document.getElementById(item.dataset.page).classList.add("active");
         document.getElementById("pageTitle").textContent = titles[item.dataset.page];
-        document.getElementById("addBtn").hidden = !addLabels[item.dataset.page];
+        document.getElementById("addBtn").hidden = !addLabels[item.dataset.page] ||
+          (apiState.user && apiState.user.role === "labor" && item.dataset.page === "tasks");
         document.getElementById("addBtn").textContent = addLabels[item.dataset.page];
         document.getElementById("sidebar").classList.remove("open");
       });
@@ -822,7 +985,7 @@
     const erpApp = document.getElementById("erpApp");
     const authForm = document.getElementById("authForm");
     const authError = document.getElementById("authError");
-    const apiState = {csrfToken:null,user:null,company:null,records:null};
+    const apiState = {csrfToken:null,user:null,company:null,records:null,team:[]};
     let authMode = "login";
     let activeModule = null;
 
@@ -855,6 +1018,8 @@
         const input = field.querySelector("input");
         input.required = registering && input.name === "name";
       });
+      document.getElementById("loginRoleSelector").hidden = registering;
+      document.getElementById("roleHelp").hidden = registering;
       authForm.elements.password.autocomplete = registering ? "new-password" : "current-password";
       document.getElementById("authSubmit").textContent = registering ? "Create company account" : "Sign in";
       authError.textContent = "";
@@ -871,6 +1036,7 @@
     async function loadCompanyData() {
       const data = await apiRequest("/api/data");
       apiState.records = data.records;
+      apiState.team = data.team || [];
       Object.keys(moduleConfigs).forEach(key => {
         const config = moduleConfigs[key];
         document.getElementById(config.tableId).replaceChildren();
@@ -886,6 +1052,32 @@
       filterAttendanceRows();
     }
 
+    function applyRoleAccess() {
+      const isLabor = apiState.user && apiState.user.role === "labor";
+      document.querySelectorAll(".nav-item[data-page]").forEach(item => {
+        item.hidden = isLabor && !["tasks","labor"].includes(item.dataset.page);
+      });
+      document.querySelectorAll(".nav-group").forEach(group => {
+        const toggle = document.querySelector('[aria-controls="' + group.id + '"]');
+        const hasVisiblePage = Array.from(group.querySelectorAll(".nav-item"))
+          .some(item => !item.hidden);
+        toggle.hidden = isLabor && !hasVisiblePage;
+        if (isLabor && hasVisiblePage) {
+          group.hidden = false;
+          toggle.setAttribute("aria-expanded", "true");
+        } else {
+          group.hidden = true;
+          toggle.setAttribute("aria-expanded", "false");
+        }
+      });
+      document.getElementById("addTaskBtn").hidden = Boolean(isLabor);
+      document.querySelector('[data-go="constructionTypes"]').hidden = Boolean(isLabor);
+      document.getElementById("globalSearch").hidden = Boolean(isLabor);
+      const currentPage = document.querySelector(".page.active").id;
+      document.getElementById("addBtn").hidden = !addLabels[currentPage] ||
+        (isLabor && currentPage === "tasks");
+    }
+
     async function showCompany(sessionData) {
       apiState.csrfToken = sessionData.csrfToken;
       apiState.user = sessionData.user;
@@ -895,10 +1087,17 @@
       document.getElementById("sidebarCompanyName").textContent = sessionData.company.name;
       document.getElementById("sidebarAvatar").textContent = sessionData.user.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
       document.getElementById("accountName").textContent = sessionData.company.name;
-      document.getElementById("inviteBtn").hidden = sessionData.user.role !== "owner";
+      document.getElementById("sidebarRoleName").textContent =
+        sessionData.user.role === "admin" ? "Admin / Owner" :
+          sessionData.user.role === "manager" ? "Manager" : "Labour";
+      document.getElementById("inviteBtn").hidden = sessionData.user.role !== "admin";
       await loadCompanyData();
       authScreen.hidden = true;
       erpApp.hidden = false;
+      applyRoleAccess();
+      if (sessionData.user.role === "labor") {
+        document.querySelector('.nav-item[data-page="tasks"]').click();
+      }
     }
 
     async function bootstrapAuth() {
@@ -941,6 +1140,31 @@
         value:row.dataset.projectId,
         label:row.cells[0].textContent.trim()
       }));
+    }
+
+    function labourOptions() {
+      return [{value:"",label:"Unassigned"}].concat(
+        (apiState.team || [])
+          .filter(member => member.role === "labor")
+          .map(member => ({value:member.id,label:member.name}))
+      );
+    }
+
+    function assignedProjectOptions() {
+      const tasks = apiState.records && apiState.records.tasks || [];
+      return Array.from(new Set(tasks.map(task => task.project).filter(Boolean)))
+        .map(project => ({value:project,label:project}));
+    }
+
+    function boqItemOptions(projectId) {
+      const selectedProject = entryFields.querySelector('[name="projectId"]');
+      const selectedProjectId = projectId || (selectedProject ? selectedProject.value : "");
+      return (apiState.records && apiState.records.boq ? apiState.records.boq : [])
+        .filter(item => item.projectId === selectedProjectId && item.status === "Active")
+        .map(item => ({
+          value:item.recordId,
+          label:item.itemCode + " · " + item.workItem + " · " + item.contractQuantityText
+        }));
     }
 
     const moduleConfigs = {
@@ -1105,7 +1329,7 @@
             checkInText:values.checkIn || "—",
             checkOutText:values.checkOut || "—",
             hoursText:hours.toFixed(1),
-            leaveReasonText:values.leaveReason.trim() || "—"
+            leaveReasonText:(values.leaveReason || "").trim() || "—"
           });
         }
       },
@@ -1157,7 +1381,7 @@
         fields:[
           {key:"task",label:"Task / daily log",type:"text",required:true},
           {key:"project",label:"Project",type:"text",required:true},
-          {key:"assignedTo",label:"Assigned to",type:"text"},
+          {key:"assignedUserId",label:"Assign to Labour",type:"select",options:labourOptions},
           {key:"dueDate",label:"Due date",type:"date",required:true},
           {key:"priority",label:"Priority",type:"select",options:["High","Medium","Normal"],required:true},
           {key:"status",label:"Status",type:"select",options:["Scheduled","In Progress","Completed","Blocked"],required:true}
@@ -1167,9 +1391,10 @@
           {key:"dueDateText"},{key:"priority",badge:true},{key:"status",badge:true}
         ],
         create(values) {
+          const assignee = (apiState.team || []).find(member => member.id === values.assignedUserId);
           return Object.assign({}, values, {
             recordId:this.prefix + "-" + Date.now(),
-            assignedTo:values.assignedTo.trim() || "—",
+            assignedTo:assignee ? assignee.name : "—",
             dueDateText:formatDate(values.dueDate)
           });
         }
@@ -1243,6 +1468,152 @@
           });
         }
       },
+      boq: {
+        storageKey:"boq", tableId:"boqRecords", prefix:"BOQ",
+        fields:[
+          {key:"projectId",label:"Project",type:"select",options:projectOptions,required:true},
+          {key:"itemCode",label:"BOQ item code",type:"text",required:true},
+          {key:"workItem",label:"Contract work item",type:"text",required:true},
+          {key:"unit",label:"BOQ unit",type:"select",options:["m","m2","m3","tonne","each"],required:true},
+          {key:"contractQuantity",label:"Contract quantity",type:"number",min:"0.01",step:"any",required:true},
+          {key:"rate",label:"Contract rate (₹ / unit)",type:"number",min:"0",step:"any",required:true},
+          {key:"status",label:"Item status",type:"select",options:["Active","On Hold","Completed"],required:true}
+        ],
+        columns:[
+          {key:"itemCode",bold:true},{key:"project"},{key:"workItem"},
+          {key:"contractQuantityText"},{key:"unit"},{key:"rateText"},
+          {key:"contractValueText"},{key:"status",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            contractQuantityText:values.contractQuantity + " " + values.unit,
+            rateText:formatCurrency(values.rate),
+            contractValueText:formatCurrency(Number(values.contractQuantity) * Number(values.rate))
+          });
+        }
+      },
+      measurement: {
+        storageKey:"measurement", tableId:"measurementRecords", prefix:"MB",
+        fields:[
+          {key:"projectId",label:"Project",type:"select",options:projectOptions,required:true},
+          {key:"boqItemId",label:"Active contract BOQ item",type:"select",options:boqItemOptions,required:true},
+          {key:"chainageFrom",label:"Chainage from (km)",type:"number",min:"0",step:"0.001",required:true},
+          {key:"chainageTo",label:"Chainage to (km)",type:"number",min:"0",step:"0.001",required:true},
+          {key:"quantity",label:"Measured quantity",type:"number",min:"0.01",step:"any",required:true},
+          {key:"entryDate",label:"Measurement date",type:"date",required:true},
+          {key:"status",label:"Review status",type:"select",options:["Draft","Submitted","Certified","Rejected"],required:true}
+        ],
+        columns:[
+          {key:"recordId",bold:true},{key:"project"},{key:"itemCode"},
+          {key:"chainageText"},{key:"workItem"},{key:"quantityText"},
+          {key:"amountText"},{key:"status",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {recordId:this.prefix + "-" + Date.now()});
+        }
+      },
+      quality: {
+        storageKey:"quality", tableId:"qualityRecords", prefix:"QC",
+        fields:[
+          {key:"projectId",label:"Project",type:"select",options:projectOptions,required:true},
+          {key:"chainage",label:"Chainage (km)",type:"number",min:"0",step:"0.001",required:true},
+          {key:"layer",label:"Layer / material",type:"text",required:true},
+          {key:"testType",label:"Test type",type:"select",options:["Field Density","Gradation","Bitumen Content","Concrete Cube"],required:true},
+          {key:"sampleId",label:"Sample / test ID",type:"text",required:true},
+          {key:"testDate",label:"Test date",type:"date",required:true},
+          {key:"result",label:"Recorded result",type:"text",required:true},
+          {key:"status",label:"Review status",type:"select",options:["Pending","Pass","Fail","Hold"],required:true},
+          {key:"remarks",label:"Remarks",type:"textarea",placeholder:"Optional observations or lab reference"}
+        ],
+        columns:[
+          {key:"recordId",bold:true},{key:"project"},{key:"chainageText"},
+          {key:"layer"},{key:"testType"},{key:"sampleId"},
+          {key:"testDateText"},{key:"result"},{key:"status",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            chainageText:"Km " + values.chainage,
+            testDateText:formatDate(values.testDate),
+            remarks:values.remarks.trim()
+          });
+        }
+      },
+      ra_bills: {
+        storageKey:"ra_bills", tableId:"raBillRecords", prefix:"RAB",
+        fields:[
+          {key:"projectId",label:"Project",type:"select",options:projectOptions,required:true},
+          {key:"billNumber",label:"RA bill reference",type:"text",required:true},
+          {key:"periodFrom",label:"Billing period from",type:"date",required:true},
+          {key:"periodTo",label:"Billing period to",type:"date",required:true},
+          {key:"grossAmount",label:"Gross measured value (₹)",type:"number",min:"0",step:"any",required:true},
+          {key:"deductions",label:"Deductions (₹)",type:"number",min:"0",step:"any",required:true},
+          {key:"status",label:"Bill status",type:"select",options:["Draft","Submitted","Under Review","Certified","Paid"],required:true}
+        ],
+        columns:[
+          {key:"billNumber",bold:true},{key:"project"},{key:"periodText"},
+          {key:"grossText"},{key:"deductionsText"},{key:"netText"},{key:"status",badge:true}
+        ],
+        create(values) {
+          const gross = Number(values.grossAmount);
+          const deductions = Number(values.deductions);
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            periodText:formatDate(values.periodFrom) + " – " + formatDate(values.periodTo),
+            grossText:formatCurrency(gross),
+            deductionsText:formatCurrency(deductions),
+            netText:formatCurrency(gross - deductions)
+          });
+        }
+      },
+      paver: {
+        storageKey:"paver", tableId:"paverRecords", prefix:"PVR",
+        fields:[
+          {key:"projectId",label:"Project",type:"select",options:projectOptions,required:true},
+          {key:"workDescription",label:"Work description / road section",type:"text",required:true},
+          {key:"blockType",label:"Paver block type",type:"select",options:[
+            "Interlocking I-shape","Zigzag / Uni-paver","Rectangular","Square",
+            "Permeable","Tactile","Other"
+          ],required:true},
+          {key:"designPattern",label:"Design / laying pattern",type:"select",options:[
+            "Herringbone 45°","Herringbone 90°","Stretcher / running bond",
+            "Basket weave","Custom / other"
+          ],required:true},
+          {key:"quantity",label:"Measured area",type:"number",min:"0.01",step:"any",required:true},
+          {key:"unit",label:"Area unit",type:"select",options:["sq.ft","sq.m"],required:true},
+          {key:"paverRate",label:"Paver block rate (₹ / sq.ft)",type:"number",min:"0.01",step:"any",required:true},
+          {key:"basePreparationRate",label:"Base preparation rate (₹ / sq.ft)",type:"number",min:"0",step:"any",value:"0",required:true},
+          {key:"layingRate",label:"Laying / labour rate (₹ / sq.ft)",type:"number",min:"0",step:"any",value:"0",required:true},
+          {key:"wastagePercent",label:"Paver wastage allowance (%)",type:"number",min:"0",max:"100",step:"any",value:"0",required:true},
+          {key:"paverThicknessMm",label:"Paver nominal thickness (mm)",type:"number",min:"1",step:"any",required:true},
+          {key:"paverGrade",label:"Paver strength / grade per approved spec",type:"text",required:true},
+          {key:"approvedSource",label:"Approved paver source / supplier",type:"text",required:true},
+          {key:"baseLayer",label:"Base / sub-base material",type:"text",required:true},
+          {key:"baseThicknessMm",label:"Base / sub-base thickness (mm)",type:"number",min:"1",step:"any",required:true},
+          {key:"beddingMaterial",label:"Bedding course material",type:"text",required:true},
+          {key:"beddingThicknessMm",label:"Bedding course thickness (mm)",type:"number",min:"1",step:"any",required:true},
+          {key:"jointFiller",label:"Joint filling material",type:"text",required:true},
+          {key:"specificationReference",label:"Approved drawing / specification reference",type:"text",required:true},
+          {key:"workStage",label:"Work stage",type:"select",options:[
+            "Planned","Subgrade preparation","Base preparation","Bedding course",
+            "Block laying","Joint filling & compaction","Final inspection","Completed"
+          ],required:true}
+        ],
+        columns:[
+          {key:"project"},{key:"workDescription",bold:true},{key:"blockSummary"},
+          {key:"specificationSummary"},{key:"areaSqFtText"},{key:"areaSqMText"},
+          {key:"materialAreaSqFtText"},{key:"paverRateText"},{key:"paverAmountText"},
+          {key:"basePreparationAmountText"},{key:"layingAmountText"},
+          {key:"estimateTotalText",bold:true},{key:"workStage",badge:true}
+        ],
+        create(values) {
+          return Object.assign({}, values, {
+            recordId:this.prefix + "-" + Date.now(),
+            blockSummary:values.blockType + " / " + values.designPattern
+          });
+        }
+      },
       vendors: {
         storageKey:"vendors", tableId:"vendorRecords", prefix:"PTY",
         fields:[
@@ -1264,6 +1635,43 @@
             phone:values.phone.trim() || "—",
             outstandingText:formatCurrency(values.outstanding)
           });
+        }
+      }
+    };
+
+    const highwaySamples = {
+      "mb-earthwork": {
+        module:"measurement",
+        title:"Sample Measurement Book Entry",
+        values:{
+          chainageFrom:"5.000",chainageTo:"5.300",
+          quantity:"1800",entryDate:"2026-12-11",status:"Draft"
+        },
+        boqCode:"DEMO-EW-01"
+      },
+      "boq-earthwork": {
+        module:"boq",
+        title:"Sample Contract BOQ Item",
+        values:{
+          itemCode:"DEMO-EW-01",workItem:"Embankment filling",
+          unit:"m3",contractQuantity:"5000",rate:"420",status:"Active"
+        }
+      },
+      "qc-density": {
+        module:"quality",
+        title:"Sample Quality Test",
+        values:{
+          chainage:"5.420",layer:"Granular sub-base",testType:"Field Density",
+          sampleId:"FDT-DEMO-014",testDate:"2026-12-11",result:"2.18 g/cc",
+          status:"Pending",remarks:"Sample only; verify against the project specification."
+        }
+      },
+      "ra-interim": {
+        module:"ra_bills",
+        title:"Sample RA Bill",
+        values:{
+          billNumber:"RA-DEMO-001",periodFrom:"2026-11-01",periodTo:"2026-11-30",
+          grossAmount:"18500000",deductions:"925000",status:"Submitted"
         }
       }
     };
@@ -1553,6 +1961,20 @@
       const bomRows = Array.from(document.getElementById("bomRecords").rows);
       document.getElementById("bomCount").textContent = bomRows.length + " BOMs";
 
+      const boqRows = Array.from(document.getElementById("boqRecords").rows);
+      document.getElementById("boqCount").textContent = boqRows.length + " items";
+
+      const paverRecords = apiState.records && apiState.records.paver || [];
+      const paverAreaSqFt = paverRecords.reduce((total, record) => total + (Number(record.areaSqFt) || 0), 0);
+      const paverAreaSqM = paverRecords.reduce((total, record) => total + (Number(record.areaSqM) || 0), 0);
+      const paverEstimate = paverRecords.reduce((total, record) => total + (Number(record.estimateTotal) || 0), 0);
+      document.getElementById("paverEntryCount").textContent = paverRecords.length;
+      document.getElementById("paverAreaTotal").textContent =
+        paverAreaSqFt.toLocaleString("en-IN", {maximumFractionDigits:2}) + " sq.ft";
+      document.getElementById("paverAreaMetricSqM").textContent =
+        paverAreaSqM.toLocaleString("en-IN", {maximumFractionDigits:2}) + " sq.m";
+      document.getElementById("paverEstimateTotal").textContent = formatCurrency(paverEstimate);
+
       const mrpRows = Array.from(document.getElementById("mrpRecords").rows);
       const shortages = mrpRows.filter(row => row.cells[4].textContent.trim() !== "—");
       document.getElementById("mrpRequirementCount").textContent = mrpRows.length;
@@ -1599,6 +2021,21 @@
       const equipment = records.equipment || [];
       const transactions = records.accounts || [];
       const projects = records.project || [];
+
+      const highwayProjects = projects.filter(project =>
+        ["Roads & Highways","Bridges & Tunnels"].includes(project.type)
+      );
+      const qualityTests = records.quality || [];
+      const highwayBills = records.ra_bills || [];
+      document.getElementById("highwayProjectCount").textContent = highwayProjects.length;
+      document.getElementById("highwayMeasurementCount").textContent =
+        (records.measurement || []).length;
+      document.getElementById("highwayQualityOpenCount").textContent =
+        qualityTests.filter(test => ["Pending","Hold"].includes(test.status)).length;
+      document.getElementById("highwayRaOutstanding").textContent = formatCurrency(
+        highwayBills.filter(bill => bill.status !== "Paid")
+          .reduce((total, bill) => total + (Number(bill.netAmount) || 0), 0)
+      );
 
       document.getElementById("dashboardOpenTasks").textContent =
         tasks.filter(task => task.status !== "Completed").length;
@@ -1677,10 +2114,14 @@
         wastage:record => ["Wastage recorded: " + record.material,record.project],
         stock:record => [record.type + ": " + record.material,record.location],
         bom:record => ["BOM created: " + record.workItem,record.project],
+        boq:record => ["Contract BOQ item added: " + record.itemCode,record.project],
         mrp:record => ["MRP planned: " + record.material,record.requiredDate],
         labor:record => ["Attendance recorded: " + record.name,record.project],
         assets:record => ["Asset registered: " + record.name,record.location],
-        maintenance:record => ["Maintenance logged: " + record.asset,record.status]
+        maintenance:record => ["Maintenance logged: " + record.asset,record.status],
+        measurement:record => ["Measurement submitted: " + record.itemCode,record.project],
+        quality:record => ["Quality test logged: " + record.testType,record.sampleId],
+        ra_bills:record => ["RA bill updated: " + record.billNumber,record.project]
       };
       const activity = Object.keys(summaries).flatMap(module =>
         (apiState.records[module] || []).map(record => ({
@@ -1848,8 +2289,22 @@
       });
     }
 
-    function openModal(title, moduleKey) {
+    function openModal(title, moduleKey, values) {
       activeModule = moduleKey || (/project/i.test(title) ? "project" : null);
+      if (activeModule === "labor" && apiState.user && apiState.user.role === "labor" &&
+          !assignedProjectOptions().length) {
+        showToast("Ask your Manager to assign you a task before recording attendance.");
+        return;
+      }
+      if (["boq","measurement","quality","ra_bills"].includes(activeModule) && !projectOptions().length) {
+        showToast("Create a project before adding highway records.");
+        return;
+      }
+      if (activeModule === "measurement" &&
+          !(apiState.records && apiState.records.boq || []).some(item => item.status === "Active")) {
+        showToast("Add an active contract BOQ item before recording measurements.");
+        return;
+      }
       modalTitle.textContent = title;
       const config = activeModule && moduleConfigs[activeModule];
       if (activeModule === "projectUpdate") {
@@ -1867,11 +2322,51 @@
           {key:"unit",label:"Unit",type:"select",options:["Bags","kg","Tonnes","Cubic m","Pieces","Litres"],required:true}
         ], {});
       } else if (config) {
-        renderFields(config.fields, {});
+        let fields = config.fields;
+        if (activeModule === "labor" && apiState.user && apiState.user.role === "labor") {
+          fields = fields
+            .filter(field => !["name","attendanceType"].includes(field.key))
+            .map(field => field.key === "project"
+              ? Object.assign({}, field, {type:"select",options:assignedProjectOptions})
+              : field);
+        }
+        renderFields(fields, values || {});
         if (activeModule === "project") {
           const typeField = entryFields.querySelector('[name="type"]');
           renderProjectNeeds(typeField.value);
           typeField.addEventListener("change", () => renderProjectNeeds(typeField.value));
+        }
+        if (activeModule === "labor") {
+          const statusField = entryFields.querySelector('[name="status"]');
+          const checkInField = entryFields.querySelector('[name="checkIn"]');
+          const checkOutField = entryFields.querySelector('[name="checkOut"]');
+          const syncAttendanceTimes = () => {
+            const attendedShift = !["Absent","Leave"].includes(statusField.value);
+            checkInField.required = attendedShift;
+            checkOutField.required = attendedShift;
+          };
+          statusField.addEventListener("change", syncAttendanceTimes);
+          syncAttendanceTimes();
+        }
+        if (activeModule === "measurement") {
+          const projectField = entryFields.querySelector('[name="projectId"]');
+          const boqField = entryFields.querySelector('[name="boqItemId"]');
+          const syncBoqItems = () => {
+            const selectedValue = boqField.value;
+            const options = boqItemOptions(projectField.value);
+            boqField.replaceChildren();
+            options.forEach(item => {
+              const option = document.createElement("option");
+              option.value = item.value;
+              option.textContent = item.label;
+              boqField.appendChild(option);
+            });
+            boqField.value = options.some(item => item.value === selectedValue)
+              ? selectedValue
+              : options.length ? options[0].value : "";
+          };
+          projectField.addEventListener("change", syncBoqItems);
+          syncBoqItems();
         }
         if (activeModule === "labor") {
           const selectedView = document.querySelector("#attendanceTabs button.active").dataset.attendanceView;
@@ -1926,6 +2421,29 @@
     document.getElementById("addMaterialBtn").addEventListener("click", () => openModal("Add Material", "inventory"));
     document.querySelectorAll(".add-entry").forEach(btn => {
       btn.addEventListener("click", () => openModal(btn.dataset.title, btn.closest(".page").id));
+    });
+    document.querySelectorAll("[data-highway-sample]").forEach(button => {
+      button.addEventListener("click", () => {
+        const sample = highwaySamples[button.dataset.highwaySample];
+        const projects = projectOptions();
+        if (!projects.length) {
+          showToast("Create a project first, then use a highway sample.");
+          return;
+        }
+        const values = Object.assign({projectId:projects[0].value}, sample.values);
+        if (sample.module === "measurement") {
+          const items = boqItemOptions(projects[0].value);
+          const selectedItem = items.find(item =>
+            item.label.startsWith((sample.boqCode || "") + " ·")
+          ) || items[0];
+          if (!selectedItem) {
+            showToast("Add an active BOQ item to the selected project first.");
+            return;
+          }
+          values.boqItemId = selectedItem.value;
+        }
+        openModal(sample.title, sample.module, values);
+      });
     });
     document.getElementById("projectTable").addEventListener("click", event => {
       const button = event.target.closest(".project-status-btn");
@@ -2139,6 +2657,7 @@
       event.preventDefault();
       authError.textContent = "";
       const values = Object.fromEntries(new FormData(authForm).entries());
+      if (authMode === "login") values.role = "admin";
       const route = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
       try {
         const sessionData = await apiRequest(route, {
@@ -2165,15 +2684,51 @@
       }
     });
 
-    document.getElementById("inviteBtn").addEventListener("click", async () => {
+    const inviteModal = document.getElementById("inviteModal");
+    const inviteError = document.getElementById("inviteError");
+    function closeInviteDialog() {
+      inviteModal.hidden = true;
+      inviteModal.classList.remove("open");
+      inviteError.textContent = "";
+    }
+
+    document.getElementById("inviteBtn").addEventListener("click", () => {
+      document.getElementById("inviteCodeWrap").hidden = true;
+      document.getElementById("inviteCodeOutput").value = "";
+      inviteError.textContent = "";
+      inviteModal.classList.add("open");
+      inviteModal.hidden = false;
+      document.getElementById("generateInvite").textContent = "Generate invitation";
+      document.getElementById("inviteRole").focus();
+    });
+    document.getElementById("closeInviteModal").addEventListener("click", closeInviteDialog);
+    document.getElementById("cancelInvite").addEventListener("click", closeInviteDialog);
+    inviteModal.addEventListener("click", event => {
+      if (event.target === inviteModal) closeInviteDialog();
+    });
+    document.getElementById("inviteRole").addEventListener("change", () => {
+      document.getElementById("inviteCodeWrap").hidden = true;
+      document.getElementById("inviteCodeOutput").value = "";
+      inviteError.textContent = "";
+    });
+    document.getElementById("generateInvite").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      inviteError.textContent = "";
       try {
         const response = await apiRequest("/api/company/invite-code", {
           method:"POST",
-          body:"{}"
+          body:JSON.stringify({role:document.getElementById("inviteRole").value})
         });
-        window.prompt("Share this invitation code with your teammate:", response.inviteCode);
+        document.getElementById("inviteCodeOutput").value = response.inviteCode;
+        document.getElementById("inviteCodeWrap").hidden = false;
+        document.getElementById("inviteCodeOutput").focus();
+        document.getElementById("inviteCodeOutput").select();
+        button.textContent = "Generate another code";
       } catch (error) {
-        showToast(error.message || "Could not create an invitation code.");
+        inviteError.textContent = error.message || "Could not create an invitation code.";
+      } finally {
+        button.disabled = false;
       }
     });
 

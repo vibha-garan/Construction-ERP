@@ -31,6 +31,11 @@ MODULE_PREFIXES = {
     "equipment": "EQ",
     "accounts": "FIN",
     "vendors": "PTY",
+    "measurement": "MB",
+    "quality": "QC",
+    "ra_bills": "RAB",
+    "boq": "BOQ",
+    "paver": "PVR",
 }
 
 REQUIRED_FIELDS = {
@@ -48,7 +53,26 @@ REQUIRED_FIELDS = {
     "equipment": ("name", "site", "condition", "status"),
     "accounts": ("type", "party", "date", "amount", "status"),
     "vendors": ("name", "type", "outstanding", "status"),
+    "measurement": ("projectId", "boqItemId", "chainageFrom", "chainageTo", "quantity", "entryDate", "status"),
+    "quality": (
+        "projectId", "chainage", "layer", "testType", "sampleId",
+        "testDate", "result", "status",
+    ),
+    "ra_bills": (
+        "projectId", "billNumber", "periodFrom", "periodTo",
+        "grossAmount", "deductions", "status",
+    ),
+    "boq": ("projectId", "itemCode", "workItem", "unit", "contractQuantity", "rate", "status"),
+    "paver": (
+        "projectId", "workDescription", "blockType", "designPattern",
+        "quantity", "unit", "paverRate", "layingRate", "basePreparationRate",
+        "wastagePercent", "paverThicknessMm", "paverGrade", "approvedSource",
+        "baseLayer", "baseThicknessMm", "beddingMaterial", "beddingThicknessMm", "jointFiller",
+        "specificationReference", "workStage",
+    ),
 }
+
+SQFT_PER_SQM = Decimal("10.763910416709722")
 
 ALLOWED_VALUES = {
     ("project", "status"): {"Not Started", "In Progress", "On Hold", "Completed"},
@@ -74,6 +98,26 @@ ALLOWED_VALUES = {
     ("accounts", "status"): {"Pending", "Cleared", "Overdue"},
     ("vendors", "type"): {"Vendor", "Client"},
     ("vendors", "status"): {"Active", "Review", "Inactive"},
+    ("measurement", "status"): {"Draft", "Submitted", "Certified", "Rejected"},
+    ("boq", "unit"): {"m", "m2", "m3", "tonne", "each"},
+    ("boq", "status"): {"Active", "On Hold", "Completed"},
+    ("quality", "testType"): {"Field Density", "Gradation", "Bitumen Content", "Concrete Cube"},
+    ("quality", "status"): {"Pending", "Pass", "Fail", "Hold"},
+    ("ra_bills", "status"): {"Draft", "Submitted", "Under Review", "Certified", "Paid"},
+    ("paver", "blockType"): {
+        "Interlocking I-shape", "Zigzag / Uni-paver", "Rectangular",
+        "Square", "Permeable", "Tactile", "Other",
+    },
+    ("paver", "designPattern"): {
+        "Herringbone 45°", "Herringbone 90°", "Stretcher / running bond",
+        "Basket weave", "Custom / other",
+    },
+    ("paver", "unit"): {"sq.ft", "sq.m"},
+    ("paver", "workStage"): {
+        "Planned", "Subgrade preparation", "Base preparation",
+        "Bedding course", "Block laying", "Joint filling & compaction",
+        "Final inspection", "Completed",
+    },
 }
 
 
@@ -136,6 +180,20 @@ def _invite_hash(code):
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
 
 
+def _effective_role(role):
+    if role in {"owner", "admin"}:
+        return "admin"
+    if role in {"member", "manager"}:
+        return "manager"
+    if role == "labor":
+        return "labor"
+    return None
+
+
+def _public_user(user):
+    return {"name": user.name, "email": user.email, "role": _effective_role(user.role)}
+
+
 def _require_user(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -148,8 +206,13 @@ def _require_user(view):
         if company is None:
             session.clear()
             return _json_error("The account's company could not be found.", 401)
+        role = _effective_role(user.role)
+        if role is None:
+            session.clear()
+            return _json_error("This account has an unsupported role. Contact your company administrator.", 403)
         g.user = user
         g.company = company
+        g.role = role
         return view(*args, **kwargs)
 
     return wrapped
@@ -229,6 +292,18 @@ def _validate_record(module, data):
         "procurement": (("amount", 0),),
         "accounts": (("amount", 0),),
         "vendors": (("outstanding", 0),),
+        "measurement": (
+            ("chainageFrom", 0), ("chainageTo", 0), ("quantity", 0.01),
+        ),
+        "quality": (("chainage", 0),),
+        "ra_bills": (("grossAmount", 0), ("deductions", 0)),
+        "boq": (("contractQuantity", 0.01), ("rate", 0)),
+        "paver": (
+            ("quantity", 0.01), ("paverRate", 0.01), ("layingRate", 0),
+            ("basePreparationRate", 0), ("wastagePercent", 0),
+            ("paverThicknessMm", 1), ("baseThicknessMm", 1),
+            ("beddingThicknessMm", 1),
+        ),
     }
     for field, minimum in numeric_fields.get(module, ()):
         value = data[field]
@@ -239,6 +314,59 @@ def _validate_record(module, data):
             raise ValueError("Progress must be between 0 and 100.")
         if module == "bom" and field == "revision" and number != number.to_integral_value():
             raise ValueError("Revision must be a whole number.")
+
+    if module in {"measurement", "quality", "ra_bills"}:
+        date_fields = {
+            "measurement": ("entryDate",),
+            "quality": ("testDate",),
+            "ra_bills": ("periodFrom", "periodTo"),
+        }[module]
+        for field in date_fields:
+            value = str(data.get(field, ""))
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                raise ValueError(f"{field} must be a valid date.")
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError:
+                raise ValueError(f"{field} must be a valid date.")
+
+    if module == "measurement":
+        if _finite_number(data["chainageTo"], "Ending chainage") <= _finite_number(
+            data["chainageFrom"], "Starting chainage"
+        ):
+            raise ValueError("Ending chainage must be greater than starting chainage.")
+    elif module == "boq":
+        if len(str(data["itemCode"]).strip()) > 80:
+            raise ValueError("BOQ item code must be 80 characters or fewer.")
+        if len(str(data["workItem"]).strip()) > 300:
+            raise ValueError("BOQ work item must be 300 characters or fewer.")
+    elif module == "paver":
+        if _finite_number(data["wastagePercent"], "Wastage allowance") > Decimal("100"):
+            raise ValueError("Wastage allowance must be between 0 and 100 percent.")
+        if len(str(data["workDescription"]).strip()) > 240:
+            raise ValueError("Work description must be 240 characters or fewer.")
+        for field in (
+            "paverGrade", "approvedSource", "baseLayer", "beddingMaterial",
+            "jointFiller", "specificationReference",
+        ):
+            if len(str(data[field]).strip()) > 240:
+                raise ValueError(f"{field} must be 240 characters or fewer.")
+    elif module == "quality":
+        if not str(data["sampleId"]).strip() or len(str(data["sampleId"])) > 80:
+            raise ValueError("Sample ID must be between 1 and 80 characters.")
+        if not str(data["layer"]).strip() or len(str(data["layer"])) > 120:
+            raise ValueError("Enter a layer or material description up to 120 characters.")
+        if len(str(data["result"])) > 160:
+            raise ValueError("Test result must be 160 characters or fewer.")
+        if len(str(data.get("remarks", ""))) > 1000:
+            raise ValueError("Remarks must be 1000 characters or fewer.")
+    elif module == "ra_bills":
+        if data["periodTo"] < data["periodFrom"]:
+            raise ValueError("Bill period end date must be on or after the start date.")
+        if _finite_number(data["deductions"], "Deductions") > _finite_number(
+            data["grossAmount"], "Gross amount"
+        ):
+            raise ValueError("Deductions cannot exceed the gross bill amount.")
 
     if module == "labor" and data.get("status") not in {"Absent", "Leave"}:
         for field in ("checkIn", "checkOut"):
@@ -336,13 +464,15 @@ def create_app(test_config=None):
         user_id = session.get("user_id")
         user = db.session.get(User, user_id) if user_id else None
         company = db.session.get(Company, user.company_id) if user else None
-        if user is None or company is None:
+        if user is None or company is None or _effective_role(user.role) is None:
+            if user is not None:
+                session.clear()
             return jsonify({"authenticated": False, "csrfToken": _csrf_token()})
         return jsonify(
             {
                 "authenticated": True,
                 "csrfToken": _csrf_token(),
-                "user": {"name": user.name, "email": user.email, "role": user.role},
+                "user": _public_user(user),
                 "company": {"name": company.name},
             }
         )
@@ -370,7 +500,10 @@ def create_app(test_config=None):
             company = Company.query.filter_by(invite_code_hash=_invite_hash(invite_code)).first()
             if company is None:
                 return _json_error("That company invitation code is invalid or expired.", 400)
-            role = "member"
+            prefix, separator, _ = invite_code.partition(".")
+            role = prefix.lower() if separator else "manager"
+            if role not in {"manager", "labor"}:
+                return _json_error("That company invitation code has an invalid role.", 400)
         else:
             if not company_name or len(company_name) > 120:
                 return _json_error("Enter your company name, or use a teammate's invitation code.", 400)
@@ -396,7 +529,7 @@ def create_app(test_config=None):
             {
                 "authenticated": True,
                 "csrfToken": token,
-                "user": {"name": user.name, "email": user.email, "role": user.role},
+                "user": _public_user(user),
                 "company": {"name": company.name},
             }
         ), 201
@@ -408,9 +541,16 @@ def create_app(test_config=None):
             return _json_error("Provide your email and password.", 400)
         email = str(payload.get("email", "")).strip().lower()
         password = str(payload.get("password", ""))
+        requested_role = str(payload.get("role", "")).strip().lower()
+        if requested_role not in {"admin", "manager", "labor"}:
+            return _json_error("Choose Admin / Owner, Manager, or Labour before signing in.", 400)
         user = User.query.filter_by(email=email).first()
-        if user is None or not check_password_hash(user.password_hash, password):
-            return _json_error("Email or password is incorrect.", 401)
+        if (
+            user is None
+            or not check_password_hash(user.password_hash, password)
+            or _effective_role(user.role) != requested_role
+        ):
+            return _json_error("Sign-in details do not match the selected role.", 401)
         company = db.session.get(Company, user.company_id)
         if company is None:
             return _json_error("The account's company could not be found.", 401)
@@ -422,7 +562,7 @@ def create_app(test_config=None):
             {
                 "authenticated": True,
                 "csrfToken": token,
-                "user": {"name": user.name, "email": user.email, "role": user.role},
+                "user": _public_user(user),
                 "company": {"name": company.name},
             }
         )
@@ -435,9 +575,15 @@ def create_app(test_config=None):
     @app.post("/api/company/invite-code")
     @_require_user
     def create_invite_code():
-        if g.user.role != "owner":
+        if g.role != "admin":
             return _json_error("Only the company owner can create an invitation code.", 403)
-        code = secrets.token_urlsafe(24)
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return _json_error("Choose Manager or Labour for the invitation.", 400)
+        role = str(payload.get("role", "manager")).strip().lower()
+        if role not in {"manager", "labor"}:
+            return _json_error("Choose Manager or Labour for the invitation.", 400)
+        code = f"{role}.{secrets.token_urlsafe(24)}"
         g.company.invite_code_hash = _invite_hash(code)
         db.session.commit()
         return jsonify({"inviteCode": code})
@@ -446,15 +592,38 @@ def create_app(test_config=None):
     @_require_user
     def get_company_data():
         records = ERPRecord.query.filter_by(company_id=g.company.id).order_by(ERPRecord.created_at).all()
-        inventory = InventoryItem.query.filter_by(company_id=g.company.id).order_by(InventoryItem.material).all()
         by_module = {module: [] for module in MODULE_PREFIXES}
         for record in records:
+            if g.role == "labor":
+                if record.module == "tasks":
+                    if record.data.get("assignedUserId") != g.user.id:
+                        continue
+                elif record.module == "labor":
+                    if record.data.get("userId") != g.user.id:
+                        continue
+                else:
+                    continue
             by_module[record.module].append(_record_json(record))
-        return jsonify({"records": by_module, "inventory": [_inventory_json(item) for item in inventory]})
+        if g.role == "labor":
+            inventory_data = []
+            team = []
+        else:
+            inventory = InventoryItem.query.filter_by(
+                company_id=g.company.id
+            ).order_by(InventoryItem.material).all()
+            inventory_data = [_inventory_json(item) for item in inventory]
+            team = [
+                {"id": user.id, "name": user.name, "role": _effective_role(user.role)}
+                for user in User.query.filter_by(company_id=g.company.id).order_by(User.name).all()
+                if _effective_role(user.role) in {"manager", "labor"}
+            ]
+        return jsonify({"records": by_module, "inventory": inventory_data, "team": team})
 
     @app.post("/api/inventory")
     @_require_user
     def create_inventory_item():
+        if g.role == "labor":
+            return _json_error("Labour accounts cannot change company inventory.", 403)
         payload = request.get_json()
         if not isinstance(payload, dict):
             return _json_error("Provide material details.", 400)
@@ -486,6 +655,8 @@ def create_app(test_config=None):
     def create_record(module):
         if module not in MODULE_PREFIXES:
             return _json_error("Unknown ERP module.", 404)
+        if g.role == "labor" and module != "labor":
+            return _json_error("Labour accounts can only submit their own attendance.", 403)
         payload = request.get_json()
         if not isinstance(payload, dict) or not payload:
             return _json_error("Provide record details.", 400)
@@ -493,10 +664,198 @@ def create_app(test_config=None):
             return _json_error("Record is too large.", 413)
 
         data = dict(payload)
+        if module == "labor" and g.role == "labor":
+            data["name"] = g.user.name
+            data["attendanceType"] = "Worker"
+            data["userId"] = g.user.id
+        elif module == "labor":
+            data.pop("userId", None)
+        if module == "tasks":
+            assigned_user_id = str(data.get("assignedUserId", "")).strip()
+            if assigned_user_id:
+                assigned_user = User.query.filter_by(
+                    company_id=g.company.id, id=assigned_user_id
+                ).first()
+                if assigned_user is None or _effective_role(assigned_user.role) != "labor":
+                    return _json_error("Assign the task to a Labour account in your company.", 400)
+                data["assignedUserId"] = assigned_user.id
+                data["assignedTo"] = assigned_user.name
+            else:
+                data.pop("assignedUserId", None)
+                data["assignedTo"] = str(data.get("assignedTo", "")).strip() or "—"
         record_id = f"{MODULE_PREFIXES[module]}-{uuid.uuid4().hex[:12].upper()}"
         data["recordId"] = record_id
         try:
             _validate_record(module, data)
+            if module == "labor" and g.role == "labor":
+                assigned_projects = {
+                    task.data.get("project")
+                    for task in ERPRecord.query.filter_by(
+                        company_id=g.company.id, module="tasks"
+                    ).all()
+                    if task.data.get("assignedUserId") == g.user.id
+                }
+                if data["project"] not in assigned_projects:
+                    raise ValueError("You can record attendance only for a project assigned to you.")
+
+            if module in {"measurement", "quality", "ra_bills", "boq", "paver"}:
+                project = ERPRecord.query.filter_by(
+                    company_id=g.company.id,
+                    module="project",
+                    record_id=str(data["projectId"]).strip(),
+                ).first()
+                if project is None:
+                    raise ValueError("Select a project in your company.")
+                data["projectId"] = project.record_id
+                data["project"] = str(project.data.get("name", ""))
+
+            if module == "boq":
+                existing_items = ERPRecord.query.filter_by(
+                    company_id=g.company.id, module="boq"
+                ).all()
+                item_code = str(data["itemCode"]).strip().casefold()
+                if any(
+                    entry.data.get("projectId") == data["projectId"]
+                    and str(entry.data.get("itemCode", "")).strip().casefold() == item_code
+                    for entry in existing_items
+                ):
+                    raise ValueError("That BOQ item code already exists for this project.")
+                contract_quantity = _finite_number(data["contractQuantity"], "Contract quantity", 0.01)
+                rate = _finite_number(data["rate"], "Rate")
+                contract_value = contract_quantity * rate
+                data["itemCode"] = str(data["itemCode"]).strip()
+                data["workItem"] = str(data["workItem"]).strip()
+                data["contractQuantityText"] = f"{contract_quantity:g} {data['unit']}"
+                data["rateText"] = f"₹{rate:,.2f}"
+                data["contractValue"] = format(contract_value, "f")
+                data["contractValueText"] = f"₹{contract_value:,.2f}"
+
+            if module == "measurement":
+                boq_item = ERPRecord.query.filter_by(
+                    company_id=g.company.id,
+                    module="boq",
+                    record_id=str(data["boqItemId"]).strip(),
+                ).with_for_update().first()
+                if boq_item is None:
+                    raise ValueError("Select a BOQ item in your company.")
+                if boq_item.data.get("projectId") != data["projectId"]:
+                    raise ValueError("The BOQ item must belong to the selected project.")
+                if boq_item.data.get("status") != "Active":
+                    raise ValueError("Only active BOQ items can be measured.")
+
+                quantity = _finite_number(data["quantity"], "Quantity", 0.01)
+                contract_quantity = _finite_number(
+                    boq_item.data.get("contractQuantity"), "Contract quantity", 0.01
+                )
+                previous_measurements = ERPRecord.query.filter_by(
+                    company_id=g.company.id, module="measurement"
+                ).all()
+                measured_quantity = sum(
+                    (
+                        _finite_number(entry.data.get("quantity"), "Measured quantity")
+                        for entry in previous_measurements
+                        if entry.data.get("boqItemId") == boq_item.record_id
+                        and entry.data.get("status") != "Rejected"
+                    ),
+                    Decimal("0"),
+                )
+                if measured_quantity + quantity > contract_quantity:
+                    remaining = max(Decimal("0"), contract_quantity - measured_quantity)
+                    raise ValueError(
+                        f"Measured quantity exceeds the BOQ balance of {remaining:g} {boq_item.data['unit']}."
+                    )
+
+                rate = _finite_number(boq_item.data.get("rate"), "BOQ rate")
+                data["boqItemId"] = boq_item.record_id
+                data["itemCode"] = boq_item.data["itemCode"]
+                data["workItem"] = boq_item.data["workItem"]
+                data["unit"] = boq_item.data["unit"]
+                data["rate"] = format(rate, "f")
+                amount = quantity * rate
+                data["chainageText"] = (
+                    f"Km {Decimal(str(data['chainageFrom'])):g} - "
+                    f"Km {Decimal(str(data['chainageTo'])):g}"
+                )
+                data["quantityText"] = f"{quantity:g} {data['unit']}"
+                data["amount"] = format(amount, "f")
+                data["amountText"] = f"₹{amount:,.2f}"
+            elif module == "quality":
+                data["chainageText"] = f"Km {Decimal(str(data['chainage'])):g}"
+            elif module == "ra_bills":
+                bill_number = str(data["billNumber"]).strip()
+                if len(bill_number) > 80:
+                    raise ValueError("RA bill reference must be 80 characters or fewer.")
+                existing_bills = ERPRecord.query.filter_by(
+                    company_id=g.company.id, module="ra_bills"
+                ).all()
+                if any(
+                    entry.data.get("projectId") == data["projectId"]
+                    and str(entry.data.get("billNumber", "")).strip().casefold() == bill_number.casefold()
+                    for entry in existing_bills
+                ):
+                    raise ValueError("That RA bill reference already exists for this project.")
+                data["billNumber"] = bill_number
+                gross = _finite_number(data["grossAmount"], "Gross amount")
+                deductions = _finite_number(data["deductions"], "Deductions")
+                net = gross - deductions
+                data["periodText"] = f"{data['periodFrom']} — {data['periodTo']}"
+                data["grossText"] = f"₹{gross:,.2f}"
+                data["deductionsText"] = f"₹{deductions:,.2f}"
+                data["netAmount"] = format(net, "f")
+                data["netText"] = f"₹{net:,.2f}"
+            elif module == "paver":
+                for field in (
+                    "workDescription", "paverGrade", "approvedSource", "baseLayer",
+                    "beddingMaterial", "jointFiller", "specificationReference",
+                ):
+                    data[field] = str(data[field]).strip()
+                data["blockSummary"] = f"{data['blockType']} / {data['designPattern']}"
+                quantity = _finite_number(data["quantity"], "Area quantity", 0.01)
+                if data["unit"] == "sq.ft":
+                    area_sqft = quantity
+                    area_sqm = quantity / SQFT_PER_SQM
+                else:
+                    area_sqm = quantity
+                    area_sqft = quantity * SQFT_PER_SQM
+                wastage_percent = _finite_number(data["wastagePercent"], "Wastage allowance")
+                material_area_sqft = area_sqft * (
+                    Decimal("1") + wastage_percent / Decimal("100")
+                )
+                paver_rate = _finite_number(data["paverRate"], "Paver rate", 0.01)
+                laying_rate = _finite_number(data["layingRate"], "Laying rate")
+                base_rate = _finite_number(data["basePreparationRate"], "Base preparation rate")
+                paver_amount = material_area_sqft * paver_rate
+                laying_amount = area_sqft * laying_rate
+                base_amount = area_sqft * base_rate
+                total_estimate = paver_amount + laying_amount + base_amount
+
+                data["quantity"] = format(quantity, "f")
+                data["paverRate"] = format(paver_rate, "f")
+                data["layingRate"] = format(laying_rate, "f")
+                data["basePreparationRate"] = format(base_rate, "f")
+                data["wastagePercent"] = format(wastage_percent, "f")
+                data["areaSqFt"] = format(area_sqft, "f")
+                data["areaSqM"] = format(area_sqm, "f")
+                data["materialAreaSqFt"] = format(material_area_sqft, "f")
+                data["areaSqFtText"] = f"{area_sqft:,.2f} sq.ft"
+                data["areaSqMText"] = f"{area_sqm:,.2f} sq.m"
+                data["materialAreaSqFtText"] = f"{material_area_sqft:,.2f} sq.ft"
+                data["paverAmount"] = format(paver_amount, "f")
+                data["layingAmount"] = format(laying_amount, "f")
+                data["basePreparationAmount"] = format(base_amount, "f")
+                data["estimateTotal"] = format(total_estimate, "f")
+                data["paverAmountText"] = f"₹{paver_amount:,.2f}"
+                data["layingAmountText"] = f"₹{laying_amount:,.2f}"
+                data["basePreparationAmountText"] = f"₹{base_amount:,.2f}"
+                data["estimateTotalText"] = f"₹{total_estimate:,.2f}"
+                data["paverRateText"] = f"₹{paver_rate:,.2f}/sq.ft"
+                data["specificationSummary"] = (
+                    f"{data['paverThicknessMm']} mm · {data['paverGrade']} · "
+                    f"{data['baseLayer']} {data['baseThicknessMm']} mm base · "
+                    f"{data['beddingMaterial']} {data['beddingThicknessMm']} mm bedding · "
+                    f"Joints: {data['jointFiller']} · Ref: {data['specificationReference']}"
+                )
+
             if module == "requisitions":
                 item_count = len(data["items"])
                 data["itemsCountText"] = f"{item_count} item" if item_count == 1 else f"{item_count} items"
@@ -547,6 +906,8 @@ def create_app(test_config=None):
     @app.put("/api/records/projects/<record_id>")
     @_require_user
     def update_project(record_id):
+        if g.role == "labor":
+            return _json_error("Labour accounts cannot change project records.", 403)
         payload = request.get_json()
         if not isinstance(payload, dict):
             return _json_error("Provide project status details.", 400)
